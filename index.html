@@ -141,7 +141,10 @@ tr.click{cursor:pointer} tr.click:hover td{background:#faf6ec}
 .gate-card h1{margin:0;font-family:var(--f-title);font-size:1.6rem;letter-spacing:.05em}
 .gate-card p{margin:0;line-height:1.7} #gateBody{display:flex;flex-direction:column;gap:12px;align-items:center;width:100%}
 .gate-card input[type=file]{font:inherit;font-size:.85rem;max-width:100%}
-.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted)} section[hidden]{display:none} .filters[hidden]{display:none}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted)} section[hidden]{display:none}
+.seg{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);align-self:flex-start;flex-wrap:wrap}
+.seg button{all:unset;cursor:pointer;padding:8px 18px;border-radius:9px;font-family:var(--f-head);font-weight:600;font-size:.98rem;color:var(--muted)}
+.seg button.on{background:var(--ink);color:var(--card)} .seg button:focus-visible{outline:2px solid var(--sage)} .filters[hidden]{display:none}
 nav a.nav-entry{margin-left:auto;color:var(--sage-deep)}
 nav a.nav-entry.on{border-bottom-color:var(--terra);color:var(--ink)}
 .form{display:flex;flex-direction:column;gap:14px}
@@ -204,7 +207,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
   </header>
 
   <nav>
-    <a href="#mock" data-v="mock">11/7 模擬考</a>
+    <a href="#mock" data-v="mock">考試成績</a>
     <a href="#practice" data-v="practice">練習成績</a>
     <a href="#progress" data-v="progress">進退步</a>
     <a href="#entry" data-v="entry" class="nav-entry">＋ 輸入成績</a>
@@ -217,6 +220,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
 
   <!-- 11/7 模擬考 -->
   <section id="v-mock" class="grid-wrap">
+    <div class="seg" id="examSeg" role="tablist"><button data-exam="official">11/15 正式考</button><button data-exam="mock">11/7 模擬考</button></div>
     <div class="card"><div class="pad">
       <div class="dist" id="dist"></div>
       <div class="legend" id="legend"></div>
@@ -227,7 +231,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
       <div class="scroll"><table>
         <thead><tr>
           <th data-k="cls" class="sort">班級</th><th data-k="lv" class="sort">級數</th><th data-k="name" class="sort">姓名</th>
-          <th data-k="l" class="sort r">聽力</th><th data-k="r" class="sort r">閱讀</th><th data-k="t" class="sort r" aria-sort="descending">總分</th><th data-k="cat" class="sort">分類</th>
+          <th data-k="l" class="sort r">聽力</th><th data-k="r" class="sort r">閱讀</th><th data-k="t" class="sort r" aria-sort="descending">總分</th><th data-k="ra" class="sort r" id="thRa">當區排名</th><th data-k="cat" class="sort">分類</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table></div>
@@ -279,6 +283,11 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
     </div>
 
     <div class="card">
+      <h2>更新成績資料檔 <span>Claude 給你新的 amc-seed.json 時用；網頁輸入的成績不會被覆蓋</span></h2>
+      <div class="pad form"><div class="frm act"><input type="file" id="reFile" accept=".json,application/json"><button class="btn ghost" id="reBtn">匯入新的資料檔</button><span class="msg" id="reMsg"></span></div></div>
+    </div>
+
+    <div class="card">
       <h2>網頁輸入的紀錄 <span>試算表和截圖匯入的成績不在這裡</span></h2>
       <div class="scroll"><table id="entryList"></table></div>
     </div>
@@ -286,23 +295,24 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
 
   <!-- 進退步 -->
   <section id="v-progress" class="grid-wrap" hidden>
+    <div class="seg" id="cmpSeg"><button data-cmp="mo">11/7 模擬考 → 11/15 正式考</button><button data-cmp="pm">考前練習 → 11/7 模擬考</button></div>
     <div id="classTrend"></div>
     <div class="card">
-      <h2>各班進退步 <span>11/7 模擬考平均 − 11/7 前練習平均</span></h2>
+      <h2 id="progHead">各班進退步</h2>
       <div class="scroll"><table id="progTable"></table></div>
     </div>
     <div class="card">
       <h2 id="pgTitle">每位學生 <span></span></h2>
       <div class="scroll"><table id="pgStu"></table></div>
     </div>
-    <p class="note">進退步 = 11/7 模擬考總分 − 11/7 之前的練習平均；差 3 分以內算持平。11/7 之後的練習和純聽力卷只畫在曲線上，不列入平均。</p>
+    <p class="note">進退步：「模擬考 → 正式考」= 11/15 正式考 − 11/7 模擬考；「考前練習 → 模擬考」= 11/7 模擬考 − 11/7 之前的練習平均。差 3 分以內算持平。11/7 之後的練習和純聽力卷只畫在曲線上，不列入平均。</p>
   </section>
 </div>
 
 <div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-modal="true" id="dlgBody"></div></div>
 
 <script>
-let RAW={},ABS={},MAKEUP={},PRACTICE={},ALIAS={};
+let RAW={},ABS={},MAKEUP={},PRACTICE={},ALIAS={},OFFICIAL={rows:[]};
 const MOCK_K=1107;
 
 const $=id=>document.getElementById(id);
@@ -319,7 +329,7 @@ const catOf=t=>t<60?"fail":t<70?"warn":t<80?"b70":t<90?"b80":"b90";
 const catLbl=k=>(CATS.find(c=>c.k===k)||{lbl:""}).lbl;
 
 /* ---------- 資料：原始資料 + 網頁輸入（db）合併 ---------- */
-let classes=[],S=[],PS={},PM={},YEARS=[],ALLST=[];
+let classes=[],S=[],PS={},PM={},YEARS=[],ALLST=[],SO=[];
 let DBM=[],DBP=[];               // 網頁輸入：模擬考／補考、練習成績
 const ord=c=>classes.findIndex(x=>x.cls===c);
 const tested=a=>a.filter(s=>s.t!=null);
@@ -367,19 +377,30 @@ function build(){
     }}
   YEARS=[...new Set(Object.values(PM).flatMap(P=>P.order.map(c=>c.g)))].sort((a,b)=>a==="單元"?1:b==="單元"?-1:b-a);
   ALLST=[...S,...Object.values(PS).flat().filter(s=>s.noMock)];
+  SO=(OFFICIAL.rows||[]).map(([cls,cn,en,l,r,x,t,ra])=>{
+    const c=classes.find(z=>z.cls===cls);if(!c)return null;
+    const same=ALLST.filter(z=>z.cls===cls&&z.en===en);
+    const ref=ALLST.find(z=>z.cls===cls&&z.cn===cn)||(same.length===1&&!same[0].cn?same[0]:null);
+    const o={cls,lv:c.lv,cn,en,l,r,x,t,ra,cat:t==null?"abs":catOf(t),why:t==null?"缺考":undefined,ref};
+    if(ref)ref.o=o;return o}).filter(Boolean);
 }
 
 /* ---------- 狀態 ---------- */
-const state={view:"mock",cls:"all",yr:"all",cat:"all",q:"",sk:"t",dir:-1};
+const state={view:"mock",exam:"official",cmp:"mo",cls:"all",yr:"all",cat:"all",q:"",sk:"t",dir:-1};
 try{Object.assign(state,JSON.parse(localStorage.getItem("amcView2")||"{}"))}catch(e){}
-function save(){try{localStorage.setItem("amcView2",JSON.stringify({cls:state.cls,yr:state.yr}))}catch(e){}}
+function save(){try{localStorage.setItem("amcView2",JSON.stringify({cls:state.cls,yr:state.yr,exam:state.exam,cmp:state.cmp}))}catch(e){}}
 function viewFromHash(){const h=location.hash.slice(1);if(["mock","practice","progress","entry"].includes(h))state.view=h}
 
 /* ---------- 共用 ---------- */
 function bandCls(v){return v==null?"s-na":v<60?"s-fail":v<70?"s-warn":v>=90?"s-b90":""}
 function dTxt(d){if(d==null)return '<span class="flat">—</span>';if(d>=3)return `<span class="up">▲ ${d}</span>`;if(d<=-3)return `<span class="down">▼ ${Math.abs(d)}</span>`;return `<span class="flat">● ${d>0?"+":""}${d}</span>`}
 function nameCell(s){return s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:`<span class="cn">${s.en}</span><span class="tiny muted" style="margin-left:6px">無模擬考成績</span>`}
-function withMock(pts,m){const i=pts.findIndex(p=>p.k>MOCK_K);if(i<0)pts.push(m);else pts.splice(i,0,m);return pts}
+function withMock(pts,m){const k=m.k??MOCK_K,i=pts.findIndex(p=>p.k>k);if(i<0)pts.push(m);else pts.splice(i,0,m);return pts}
+const OFF_K=1115;
+const isOff=()=>state.exam==="official";
+function examLbl(){return isOff()?"11/15 正式考":"11/7 模擬考"}
+function EX(){return isOff()?SO:S}
+function absLbl(){return isOff()?"缺考":"待補考"}
 function sid(s){return s.cls+"|"+(s.cn||"")+"|"+s.en}
 
 function chart(pts,av,aria){
@@ -388,7 +409,7 @@ function chart(pts,av,aria){
   let g="";
   for(let v=40;v<=100;v+=20)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line-soft)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`;
   g+=`<line x1="${L}" x2="${W-R}" y1="${y(60)}" y2="${y(60)}" stroke="var(--terra)" stroke-width="1.2" stroke-dasharray="4 4"/><text x="${W-R+6}" y="${y(60)+4}" font-size="11" fill="var(--terra)">60</text>`;
-  if(av!=null)g+=`<line x1="${L}" x2="${W-R}" y1="${y(av)}" y2="${y(av)}" stroke="var(--muted)" stroke-dasharray="1 4"/><text x="${W-R+6}" y="${y(av)+4}" font-size="10" fill="var(--muted)">均${Math.round(av)}</text>`;
+  if(av!=null&&Math.abs(av-60)>=4)g+=`<line x1="${L}" x2="${W-R}" y1="${y(av)}" y2="${y(av)}" stroke="var(--muted)" stroke-dasharray="1 4"/><text x="${W-R+6}" y="${y(av)+4}" font-size="10" fill="var(--muted)">均${Math.round(av)}</text>`;
   const seg=[];let cur=[];pts.forEach((p,i)=>{if(p.v==null){if(cur.length)seg.push(cur);cur=[]}else cur.push([x(i),y(p.v)])});if(cur.length)seg.push(cur);
   const area=seg.filter(s=>s.length>1).map(sg=>`<path d="M${sg[0][0]},${y(lo)} L${sg.map(a=>a.join(",")).join(" L")} L${sg[sg.length-1][0]},${y(lo)} Z" fill="var(--sage-soft)" opacity=".6"/>`).join("");
   g+=area;
@@ -404,12 +425,21 @@ function chart(pts,av,aria){
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${aria}">${g}</svg>`;
 }
 function spark(s){
-  if(!s.pr)return "";
-  const pts=withMock(s.pr.filter(p=>!p.noAvg).map(p=>({v:p.v,k:p.k})),{v:s.t,k:MOCK_K,o:1}).filter(p=>p.v!=null);
+  const pts=withMock(withMock((s.pr||[]).filter(p=>!p.noAvg).map(p=>({v:p.v,k:p.k})),{v:s.t,k:MOCK_K,o:1}),{v:s.o?s.o.t:null,k:OFF_K,o:2}).filter(p=>p.v!=null);
   if(pts.length<2)return "";
   const W=120,H=28,lo=30,x=i=>3+i*(W-6)/(pts.length-1),y=v=>3+(100-Math.max(lo,v))*(H-6)/(100-lo);
-  const m=pts.findIndex(p=>p.o);
-  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${y(60)}" y2="${y(60)}" stroke="var(--terra)" stroke-width=".8" stroke-dasharray="2 3"/><polyline points="${pts.map((p,i)=>x(i)+","+y(p.v)).join(" ")}" fill="none" stroke="var(--sage-deep)" stroke-width="1.5" stroke-linejoin="round"/>${m>=0?`<circle cx="${x(m)}" cy="${y(pts[m].v)}" r="3" fill="var(--sea)"/>`:""}</svg>`;
+  const dots=pts.map((p,i)=>p.o?`<circle cx="${x(i)}" cy="${y(p.v)}" r="${p.o===2?3.4:2.6}" fill="${p.o===2?"var(--terra)":"var(--sea)"}"/>`:"").join("");
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${y(60)}" y2="${y(60)}" stroke="var(--terra)" stroke-width=".8" stroke-dasharray="2 3"/><polyline points="${pts.map((p,i)=>x(i)+","+y(p.v)).join(" ")}" fill="none" stroke="var(--sage-deep)" stroke-width="1.5" stroke-linejoin="round"/>${dots}</svg>`;
+}
+const CMP={pm:{a:"考前練習平均",b:"11/7 模擬考"},mo:{a:"11/7 模擬考",b:"11/15 正式考"}};
+function dOf(s,c){c=c||state.cmp;return c==="pm"?(s.d??null):(s.o&&s.o.t!=null&&s.t!=null?r1(s.o.t-s.t):null)}
+function vd(d,a,b,who,L){
+  if(b==null)return `<div class="verdict v-flat">${L.b}：沒有成績</div>`;
+  if(a==null)return `<div class="verdict v-flat">${L.b} ${b} 分 <small>沒有 ${L.a} 可以比較</small></div>`;
+  const tail=`<small>${who}${L.a} ${a} → ${L.b} ${b}</small>`;
+  if(d>=3)return `<div class="verdict v-up">▲ 進步 ${d} 分 ${tail}</div>`;
+  if(d<=-3)return `<div class="verdict v-down">▼ 退步 ${Math.abs(d)} 分 ${tail}</div>`;
+  return `<div class="verdict v-flat">● 表現持平 ${tail}</div>`;
 }
 function verdict(d,t,pa,who){
   if(t==null)return `<div class="verdict v-flat">尚未有 11/7 模擬考成績</div>`;
@@ -433,14 +463,16 @@ function renderFilters(){
 }
 
 /* ---------- 模擬考 ---------- */
-function mockPool(){return S.filter(s=>state.cls==="all"||s.cls===state.cls)}
+function mockPool(){return EX().filter(s=>state.cls==="all"||s.cls===state.cls)}
 function renderMock(){
+  document.querySelectorAll("#examSeg button").forEach(b=>b.classList.toggle("on",b.dataset.exam===state.exam));
+  $("thRa").hidden=!isOff();
   const p=mockPool(),n=tested(p).length;
   $("dist").innerHTML=CATS.filter(c=>c.k!=="abs").map(c=>{const k=p.filter(s=>s.cat===c.k).length;return k?`<i style="width:${k/n*100}%;background:${c.dot}" title="${c.lbl} ${k} 人"></i>`:""}).join("");
-  $("legend").innerHTML=CATS.map(c=>{const k=p.filter(s=>s.cat===c.k).length;
-    return `<button class="lg${state.cat===c.k?" on":""}" data-cat="${c.k}" style="--dot:${c.dot}"><span class="t">${c.lbl}${c.sub?" · "+c.sub:""}</span><b class="c-${c.k}">${k}</b><small>${c.k==="abs"?"人":n?Math.round(k/n*100)+"%":"—"}</small></button>`}).join("");
-  const A=S.filter(s=>s.cat==="abs");
-  $("todo").innerHTML=A.length?`<div class="notice"><b>待補考 ${A.length} 人</b>${A.map(s=>`<span><span class="clsTag">${s.cls}</span> ${s.cn} ${s.en}<span class="muted tiny">（${s.why}）</span></span>`).join("")}</div>`
+  $("legend").innerHTML=CATS.map(c=>{const k=p.filter(s=>s.cat===c.k).length;if(c.k==="abs"&&!k&&isOff())return "";
+    return `<button class="lg${state.cat===c.k?" on":""}" data-cat="${c.k}" style="--dot:${c.dot}"><span class="t">${c.k==="abs"?absLbl():c.lbl}${c.sub&&!(c.k==="abs"&&isOff())?" · "+c.sub:""}</span><b class="c-${c.k}">${k}</b><small>${c.k==="abs"?"人":n?Math.round(k/n*100)+"%":"—"}</small></button>`}).join("");
+  const A=EX().filter(s=>s.cat==="abs");
+  $("todo").innerHTML=isOff()?(A.length?`<div class="notice"><b>缺考／沒有成績 ${A.length} 人</b>${A.map(s=>`<span><span class="clsTag">${s.cls}</span> ${s.cn} ${s.en}</span>`).join("")}</div>`:""):A.length?`<div class="notice"><b>待補考 ${A.length} 人</b>${A.map(s=>`<span><span class="clsTag">${s.cls}</span> ${s.cn} ${s.en}<span class="muted tiny">（${s.why}）</span></span>`).join("")}</div>`
     :`<div class="notice done"><b>全部補考完成</b></div>`;
   $("byClassCard").hidden=state.cls!=="all";
   renderMockList();renderByClass();
@@ -452,18 +484,19 @@ function renderMockList(){
   rows.sort((a,b)=>{const x=val(a),y=val(b);return (x<y?-1:x>y?1:0)*state.dir||(b.t??-1)-(a.t??-1)});
   document.querySelectorAll("#v-mock th[data-k]").forEach(th=>th.removeAttribute("aria-sort"));
   const th=document.querySelector(`#v-mock th[data-k="${state.sk}"]`);if(th)th.setAttribute("aria-sort",state.dir<0?"descending":"ascending");
-  $("listTitle").innerHTML=`${state.cls==="all"?"":state.cls+" 班 · "}${state.cat==="all"?"全部學生":catLbl(state.cat)} <span>${rows.length} 人${state.cat!=="all"?' · <button class="chip" data-cat="all" style="padding:0 10px;font-size:.75rem">清除分類</button>':""}</span>`;
-  $("tbody").innerHTML=rows.length?rows.map(s=>`<tr class="${s.pr?"click":""}" data-sid="${sid(s)}"><td class="clsTag">${s.cls}</td><td>${s.lv}</td><td>${nameCell(s)}${s.mk?`<span class="mk">補考 ${s.mk}</span>`:""}</td>`+
-    (s.cat==="abs"?`<td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td><td><span class="band c-abs">待補考</span> <span class="tiny muted">${s.why}</span></td>`
-    :`<td class="r num">${s.l??'<span class="muted">—</span>'}</td><td class="r num">${s.r??'<span class="muted">—</span>'}</td><td class="r num" style="font-weight:700">${s.t}</td><td><span class="band c-${s.cat}">${catLbl(s.cat)}</span></td>`)+`</tr>`).join("")
-    :`<tr><td colspan="7" class="empty">沒有符合的學生</td></tr>`;
+  $("listTitle").innerHTML=`${examLbl()} · ${state.cls==="all"?"":state.cls+" 班 · "}${state.cat==="all"?"全部學生":state.cat==="abs"?absLbl():catLbl(state.cat)} <span>${rows.length} 人${state.cat!=="all"?' · <button class="chip" data-cat="all" style="padding:0 10px;font-size:.75rem">清除分類</button>':""}</span>`;
+  const ra=s=>isOff()?`<td class="r num muted">${s.ra??"—"}</td>`:"";
+  $("tbody").innerHTML=rows.length?rows.map(s=>{const st=s.ref||s;return `<tr class="${st.pr||st.o||isOff()?"click":""}" data-sid="${sid(st)}"><td class="clsTag">${s.cls}</td><td>${s.lv}</td><td>${s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:nameCell(s)}${s.mk?`<span class="mk">補考 ${s.mk}</span>`:""}</td>`+
+    (s.cat==="abs"?`<td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td>${ra(s)}<td><span class="band c-abs">${absLbl()}</span>${isOff()?"":` <span class="tiny muted">${s.why}</span>`}</td>`
+    :`<td class="r num">${s.l??'<span class="muted">—</span>'}</td><td class="r num">${s.r??'<span class="muted">—</span>'}</td><td class="r num" style="font-weight:700">${s.t}</td>${ra(s)}<td><span class="band c-${s.cat}">${catLbl(s.cat)}</span></td>`)+`</tr>`}).join("")
+    :`<tr><td colspan="8" class="empty">沒有符合的學生</td></tr>`;
 }
 function renderByClass(){
   const cs=CATS;
-  let h=`<thead><tr><th>班級</th><th>級數</th><th class="r">應考</th>${cs.map(c=>`<th class="r">${c.lbl}</th>`).join("")}<th class="r">平均</th><th class="r">通過率</th></tr></thead><tbody>`;
+  let h=`<thead><tr><th>班級</th><th>級數</th><th class="r">應考</th>${cs.map(c=>`<th class="r">${c.k==="abs"?absLbl():c.lbl}</th>`).join("")}<th class="r">平均</th><th class="r">通過率</th></tr></thead><tbody>`;
   const row=(lbl,lv,all)=>{const p=tested(all),n=p.length;return `<td class="r num">${n}</td>`+cs.map(k=>{const v=all.filter(s=>s.cat===k.k).length;return `<td class="r num ${v?"c-"+k.k:"muted"}" style="${v?"font-weight:700":""}">${v||"·"}</td>`}).join("")+`<td class="r num">${r1(avg(p.map(s=>s.t))).toFixed(1)}</td><td class="r num">${Math.round(p.filter(s=>s.t>=60).length/n*100)}%</td>`};
-  classes.forEach(c=>{h+=`<tr><td><button class="chip" data-cls="${c.cls}">${c.cls}</button></td><td>${c.lv}</td>${row(c.cls,c.lv,S.filter(s=>s.cls===c.cls))}</tr>`});
-  h+=`<tr class="foot"><td>合計</td><td></td>${row("","",S)}</tr></tbody>`;
+  classes.forEach(c=>{h+=`<tr><td><button class="chip" data-cls="${c.cls}">${c.cls}</button></td><td>${c.lv}</td>${row(c.cls,c.lv,EX().filter(s=>s.cls===c.cls))}</tr>`});
+  h+=`<tr class="foot"><td>合計</td><td></td>${row("","",EX())}</tr></tbody>`;
   $("byClass").innerHTML=h;
 }
 
@@ -485,60 +518,68 @@ function renderPractice(){
     if(!PM[cls]) return state.cls==="all"?"":`<div class="card"><h2>${cls} 班 <span>${lv} 級數</span></h2><div class="empty">這班在試算表裡沒有練習紀錄。</div></div>`;
     const cols=colsOf(cls); if(!cols.length) return state.cls==="all"?"":`<div class="card"><h2>${cls} 班 <span>${lv} 級數</span></h2><div class="empty">這班沒有做過這份考卷。</div></div>`;
     const showMock=state.yr==="all";
-    const head=`<tr><th>學生</th>${cols.map(c=>`<th class="colh"><b>${c.d}</b>${ylbl(c.y).replace(" 考古題","")}${c.db?'<i class="dbdot" title="網頁輸入"></i>':""}</th>`).join("")}${showMock?`<th class="colh r">練習<br>平均</th><th class="colh" style="color:var(--sea)"><b style="color:var(--sea)">11/7</b>模擬考</th>`:""}</tr>`;
-    const body=PS[cls].map(s=>`<tr class="click" data-sid="${sid(s)}"><td>${nameCell(s)}</td>${cols.map(c=>{const p=s.pr.find(x=>x.i===c.i);return `<td class="sc ${bandCls(p.v)}">${p.v??p.why}</td>`}).join("")}${showMock?`<td class="r num muted">${s.pa??"—"}</td><td class="sc s-mock ${bandCls(s.t)}">${s.t??(s.cat==="abs"?"待補考":"—")}</td>`:""}</tr>`).join("");
-    const foot=`<tr class="foot"><td>班平均</td>${cols.map(c=>{const vs=PS[cls].map(s=>s.pr.find(x=>x.i===c.i).v).filter(v=>v!=null);return `<td class="sc">${vs.length?r1(avg(vs)):"—"}</td>`}).join("")}${showMock?(()=>{const t=PS[cls].filter(s=>s.t!=null);const pa=PS[cls].map(s=>s.pa).filter(v=>v!=null);return `<td class="r num">${pa.length?r1(avg(pa)):"—"}</td><td class="sc s-mock">${t.length?r1(avg(t.map(s=>s.t))):"—"}</td>`})():""}</tr>`;
+    const head=`<tr><th>學生</th>${cols.map(c=>`<th class="colh"><b>${c.d}</b>${ylbl(c.y).replace(" 考古題","")}${c.db?'<i class="dbdot" title="網頁輸入"></i>':""}</th>`).join("")}${showMock?`<th class="colh r">練習<br>平均</th><th class="colh" style="color:var(--sea)"><b style="color:var(--sea)">11/7</b>模擬考</th><th class="colh" style="color:var(--terra)"><b style="color:var(--terra)">11/15</b>正式考</th>`:""}</tr>`;
+    const body=PS[cls].map(s=>`<tr class="click" data-sid="${sid(s)}"><td>${nameCell(s)}</td>${cols.map(c=>{const p=s.pr.find(x=>x.i===c.i);return `<td class="sc ${bandCls(p.v)}">${p.v??p.why}</td>`}).join("")}${showMock?`<td class="r num muted">${s.pa??"—"}</td><td class="sc s-mock ${bandCls(s.t)}">${s.t??(s.cat==="abs"?"待補考":"—")}</td><td class="sc ${bandCls(s.o?s.o.t:null)}">${s.o?(s.o.t??"缺考"):"—"}</td>`:""}</tr>`).join("");
+    const foot=`<tr class="foot"><td>班平均</td>${cols.map(c=>{const vs=PS[cls].map(s=>s.pr.find(x=>x.i===c.i).v).filter(v=>v!=null);return `<td class="sc">${vs.length?r1(avg(vs)):"—"}</td>`}).join("")}${showMock?(()=>{const t=PS[cls].filter(s=>s.t!=null);const pa=PS[cls].map(s=>s.pa).filter(v=>v!=null);const o=PS[cls].filter(s=>s.o&&s.o.t!=null);return `<td class="r num">${pa.length?r1(avg(pa)):"—"}</td><td class="sc s-mock">${t.length?r1(avg(t.map(s=>s.t))):"—"}</td><td class="sc">${o.length?r1(avg(o.map(s=>s.o.t))):"—"}</td>`})():""}</tr>`;
     return `<div class="card"><h2>${cls} 班 <span>${lv} 級數 · ${PS[cls].length} 人 · ${PM[cls].tab==="網頁輸入"?"網頁輸入":"試算表分頁「"+PM[cls].tab+"」"}</span></h2><div class="scroll"><table><thead>${head}</thead><tbody>${body}${foot}</tbody></table></div></div>`;
   }).join("")||`<div class="card"><div class="empty">沒有符合的練習紀錄</div></div>`;
 }
 
 /* ---------- 進退步 ---------- */
 function classInfo(cls){
-  const st=PS[cls];if(!st)return null;
+  const c=state.cmp,L=CMP[c];
+  const pool=c==="pm"?PS[cls]:ALLST.filter(s=>s.cls===cls);if(!pool||!pool.length)return null;
   const P=PM[cls];
-  const ex=P.order.map(c=>{const vs=st.map(s=>s.pr.find(x=>x.i===c.i).v).filter(v=>v!=null);return {lbl:c.d,sub:ylbl(c.y),k:c.k,v:vs.length?r1(avg(vs)):null}});
-  const tt=st.filter(s=>s.t!=null&&s.pa!=null),mock=tt.length?r1(avg(tt.map(s=>s.t))):null,pa=tt.length?r1(avg(tt.map(s=>s.pa))):null;
-  return {st,ex,mock,pa,d:mock==null?null:r1(mock-pa),up:tt.filter(s=>s.d>=3),flat:tt.filter(s=>s.d>-3&&s.d<3),down:tt.filter(s=>s.d<=-3)};
+  const ex=P?P.order.map(x=>{const vs=(PS[cls]||[]).map(s=>s.pr.find(y=>y.i===x.i).v).filter(v=>v!=null);return {lbl:x.d,sub:ylbl(x.y),k:x.k,v:vs.length?r1(avg(vs)):null}}):[];
+  const tt=pool.filter(s=>dOf(s)!=null);
+  const a=tt.length?r1(avg(tt.map(s=>c==="pm"?s.pa:s.t))):null,b=tt.length?r1(avg(tt.map(s=>c==="pm"?s.t:s.o.t))):null;
+  const ms=S.filter(s=>s.cls===cls&&s.t!=null),os=SO.filter(s=>s.cls===cls&&s.t!=null);
+  return {pool,ex,a,b,d:a==null?null:r1(b-a),L,mock:ms.length?r1(avg(ms.map(s=>s.t))):null,off:os.length?r1(avg(os.map(s=>s.t))):null,
+    up:tt.filter(s=>dOf(s)>=3),flat:tt.filter(s=>dOf(s)>-3&&dOf(s)<3),down:tt.filter(s=>dOf(s)<=-3)};
 }
 function renderProgress(){
-  let h=`<thead><tr><th>班級</th><th>級數</th><th class="r">考前練習平均</th><th class="r">11/7 模擬考平均</th><th class="r">進退步</th><th class="r">▲ 進步</th><th class="r">● 持平</th><th class="r">▼ 退步</th></tr></thead><tbody>`;
+  document.querySelectorAll("#cmpSeg button").forEach(b=>b.classList.toggle("on",b.dataset.cmp===state.cmp));
+  const L=CMP[state.cmp];
+  $("progHead").innerHTML=`各班進退步 <span>${L.b}平均 − ${L.a}平均（只算兩次都有成績的學生）</span>`;
+  let h=`<thead><tr><th>班級</th><th>級數</th><th class="r">${L.a}</th><th class="r">${L.b}</th><th class="r">進退步</th><th class="r">▲ 進步</th><th class="r">● 持平</th><th class="r">▼ 退步</th></tr></thead><tbody>`;
   classes.forEach(x=>{const c=classInfo(x.cls);
-    h+=`<tr${state.cls===x.cls?' style="background:#faf6ec"':""}><td><button class="chip${state.cls===x.cls?" on":""}" data-cls="${x.cls}">${x.cls}</button></td><td>${x.lv}</td>`+(c?
-    `<td class="r num">${c.pa}</td><td class="r num">${c.mock??"—"}</td><td class="r num">${dTxt(c.d)}</td><td class="r num up">${c.up.length}</td><td class="r num flat">${c.flat.length}</td><td class="r num down">${c.down.length}</td>`
-    :`<td colspan="6" class="muted">沒有練習紀錄</td>`)+`</tr>`});
+    h+=`<tr${state.cls===x.cls?' style="background:#faf6ec"':""}><td><button class="chip${state.cls===x.cls?" on":""}" data-cls="${x.cls}">${x.cls}</button></td><td>${x.lv}</td>`+(c&&c.a!=null?
+    `<td class="r num">${c.a}</td><td class="r num">${c.b}</td><td class="r num">${dTxt(c.d)}</td><td class="r num up">${c.up.length}</td><td class="r num flat">${c.flat.length}</td><td class="r num down">${c.down.length}</td>`
+    :`<td colspan="6" class="muted">${state.cmp==="pm"?"沒有練習紀錄":"沒有可比較的成績"}</td>`)+`</tr>`});
   $("progTable").innerHTML=h+"</tbody>";
-  // 班級曲線
   const box=$("classTrend");
   if(state.cls==="all"){box.innerHTML="";}
   else{const c=classInfo(state.cls),lv=classes.find(x=>x.cls===state.cls).lv;
-    if(!c)box.innerHTML=`<div class="card"><h2>${state.cls} 班 <span>${lv} 級數</span></h2><div class="empty">這班在試算表裡沒有練習紀錄，只有 11/7 模擬考成績。</div></div>`;
-    else{const nm=a=>a.length?a.slice().sort((x,y)=>y.d-x.d).map(s=>`${s.en} <span class="num">${s.d>0?"+":""}${s.d}</span>`).join("、"):"—";
-      const pts=withMock(c.ex.slice(),{lbl:"11/7",sub:"模擬考",v:c.mock,official:true,k:MOCK_K});
-      const nm2=c.st.filter(s=>s.noMock);
-      box.innerHTML=`<div class="card"><h2>${state.cls} 班平均曲線 <span>${lv} 級數 · 藍點為 11/7 模擬考</span></h2>${verdict(c.d,c.mock,c.pa,"班平均 ")}<div class="chart">${chart(pts,c.pa,state.cls+" 班平均曲線")}</div>
-      <div class="groups"><div><b class="up">▲ 進步 ${c.up.length} 人</b><span>${nm(c.up)}</span></div><div><b class="flat">● 持平 ${c.flat.length} 人</b><span>${nm(c.flat)}</span></div><div><b class="down">▼ 退步 ${c.down.length} 人</b><span>${nm(c.down)}</span></div>${nm2.length?`<div><b class="flat">只有練習成績</b><span>${nm2.map(s=>s.en).join("、")}</span></div>`:""}</div></div>`;}
+    if(!c)box.innerHTML=`<div class="card"><h2>${state.cls} 班 <span>${lv} 級數</span></h2><div class="empty">這班沒有練習紀錄，請切換到「模擬考 → 正式考」比較。</div></div>`;
+    else{const nm=a=>a.length?a.slice().sort((x,y)=>dOf(y)-dOf(x)).map(s=>`${s.en} <span class="num">${dOf(s)>0?"+":""}${dOf(s)}</span>`).join("、"):"—";
+      const pts=withMock(withMock(c.ex.slice(),{lbl:"11/7",sub:"模擬考",v:c.mock,official:true,k:MOCK_K}),{lbl:"11/15",sub:"正式考",v:c.off,official:true,k:OFF_K});
+      const nm2=c.pool.filter(s=>dOf(s)==null);
+      box.innerHTML=`<div class="card"><h2>${state.cls} 班平均曲線 <span>${lv} 級數 · 藍點為 11/7 模擬考與 11/15 正式考</span></h2>${vd(c.d,c.a,c.b,"班平均 ",L)}<div class="chart">${chart(pts,null,state.cls+" 班平均曲線")}</div>
+      <div class="groups"><div><b class="up">▲ 進步 ${c.up.length} 人</b><span>${nm(c.up)}</span></div><div><b class="flat">● 持平 ${c.flat.length} 人</b><span>${nm(c.flat)}</span></div><div><b class="down">▼ 退步 ${c.down.length} 人</b><span>${nm(c.down)}</span></div>${nm2.length?`<div><b class="flat">無法比較</b><span>${nm2.map(s=>s.en).join("、")}</span></div>`:""}</div></div>`;}
   }
-  // 學生列表
-  const pool=(state.cls==="all"?Object.values(PS).flat():(PS[state.cls]||[])).slice().sort((a,b)=>(b.d??-999)-(a.d??-999));
-  $("pgTitle").innerHTML=`${state.cls==="all"?"全部學生":state.cls+" 班學生"} <span>依進退步排序 · 點學生看個人曲線</span>`;
-  $("pgStu").innerHTML=`<thead><tr><th>班級</th><th>學生</th><th>走勢</th><th class="r">考前練習平均</th><th class="r">11/7 模擬考</th><th class="r">進退步</th></tr></thead><tbody>`+
-    (pool.length?pool.map(s=>`<tr class="click" data-sid="${sid(s)}"><td class="clsTag">${s.cls}</td><td>${nameCell(s)}</td><td>${spark(s)}</td><td class="r num">${s.pa??"—"}</td><td class="r num ${bandCls(s.t)}" style="background:none">${s.t??(s.cat==="abs"?'<span class="tiny muted">待補考</span>':"—")}</td><td class="r num">${dTxt(s.d)}</td></tr>`).join("")
-    :`<tr><td colspan="6" class="empty">這班沒有練習紀錄</td></tr>`)+`</tbody>`;
+  const base=state.cmp==="pm"?(state.cls==="all"?Object.values(PS).flat():(PS[state.cls]||[])):ALLST.filter(s=>state.cls==="all"||s.cls===state.cls);
+  const pool=base.slice().sort((a,b)=>(dOf(b)??-999)-(dOf(a)??-999));
+  $("pgTitle").innerHTML=`${state.cls==="all"?"全部學生":state.cls+" 班學生"} <span>依「${L.a} → ${L.b}」進退步排序 · 點學生看個人曲線</span>`;
+  const cell=v=>`<td class="r num ${bandCls(v)}" style="background:none">${v??"—"}</td>`;
+  $("pgStu").innerHTML=`<thead><tr><th>班級</th><th>學生</th><th>走勢</th><th class="r">練習平均</th><th class="r">11/7 模擬考</th><th class="r">11/15 正式考</th><th class="r">進退步</th></tr></thead><tbody>`+
+    (pool.length?pool.map(s=>`<tr class="click" data-sid="${sid(s)}"><td class="clsTag">${s.cls}</td><td>${nameCell(s)}</td><td>${spark(s)}</td><td class="r num">${s.pa??"—"}</td>${s.t==null&&s.cat==="abs"?'<td class="r tiny muted">待補考</td>':cell(s.t)}${s.o&&s.o.t==null?'<td class="r tiny muted">缺考</td>':cell(s.o?s.o.t:null)}<td class="r num">${dTxt(dOf(s))}</td></tr>`).join("")
+    :`<tr><td colspan="7" class="empty">這班沒有可比較的成績</td></tr>`)+`</tbody>`;
 }
 
 /* ---------- 個人 ---------- */
 function openStudent(s){
-  const vals=s.pr?s.pr.filter(p=>p.v!=null&&!p.noAvg).map(p=>p.v):[];
-  let body="";
-  if(s.pr){
-    const pts=withMock(s.pr.map(p=>({lbl:p.d,sub:ylbl(p.y),v:p.v,k:p.k,why:p.why})),{lbl:"11/7",sub:s.mk?"補考":"模擬考",v:s.t,official:true,k:MOCK_K,why:s.cat==="abs"?"待補考":"未考"});
-    const fails=vals.filter(v=>v<60).length;
-    const histRows=withMock(s.pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:s.cat==="abs"?"待補考":"—",k:MOCK_K,o:1});
-    body=`${verdict(s.d,s.t,s.pa,"")}<div class="chart">${chart(pts,s.pa,s.en+" 成績曲線")}</div>
-    <div class="stats"><div class="stat"><span>練習次數</span><b>${vals.length}</b></div><div class="stat"><span>練習最高</span><b>${vals.length?Math.max(...vals):"—"}</b></div><div class="stat"><span>練習最低</span><b>${vals.length?Math.min(...vals):"—"}</b></div><div class="stat"><span>練習不及格</span><b class="${fails?"c-fail":""}">${fails} 次</b></div></div>
-    <div class="hist"><table><thead><tr><th>日期</th><th>考卷</th><th class="r">分數</th></tr></thead><tbody>${histRows.map(r=>`<tr${r.o?' style="background:#eef3f4"':""}><td class="num">${r.d}</td><td>${r.lbl}</td><td class="r num ${bandCls(r.v)}" style="${r.v!=null&&r.v<60?"":"background:none"}">${r.v??`<span class="tiny muted">${r.why}</span>`}</td></tr>`).join("")}</tbody></table></div>`;
-  }
-  $("dlgBody").innerHTML=`<div class="dlg-h"><div><h3>${s.cn?s.cn+" ":""}${s.en}</h3><p>${s.cls} 班 · ${s.lv} 級數${s.t!=null?` · 11/7 模擬考 <b>${s.t}</b> 分（${catLbl(s.cat)}）`:""}</p></div><button class="x" id="dlgX" aria-label="關閉">×</button></div>${body}`;
+  const pr=s.pr||[],vals=pr.filter(p=>p.v!=null&&!p.noAvg).map(p=>p.v),o=s.o;
+  const mockPt={lbl:"11/7",sub:s.mk?"補考":"模擬考",v:s.t,official:true,k:MOCK_K,why:s.cat==="abs"?"待補考":"未考"};
+  const offPt={lbl:"11/15",sub:"正式考",v:o?o.t:null,official:true,k:OFF_K,why:o?"缺考":"沒有報考"};
+  const pts=withMock(withMock(pr.map(p=>({lbl:p.d,sub:ylbl(p.y),v:p.v,k:p.k,why:p.why})),mockPt),offPt);
+  const hist=withMock(withMock(pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:mockPt.why,k:MOCK_K,o:1}),{d:"11/15",lbl:"AMC 正式考"+(o&&o.ra?`（當區第 ${o.ra} 名）`:""),v:o?o.t:null,why:offPt.why,k:OFF_K,o:1});
+  const fails=vals.filter(v=>v<60).length;
+  const stats=vals.length?`<div class="stat"><span>練習次數</span><b>${vals.length}</b></div><div class="stat"><span>練習最高</span><b>${Math.max(...vals)}</b></div><div class="stat"><span>練習最低</span><b>${Math.min(...vals)}</b></div><div class="stat"><span>練習不及格</span><b class="${fails?"c-fail":""}">${fails} 次</b></div>`
+    :`<div class="stat"><span>11/7 模擬考</span><b>${s.t??"—"}</b></div><div class="stat"><span>11/15 正式考</span><b>${o&&o.t!=null?o.t:"—"}</b></div><div class="stat"><span>當區排名</span><b>${o&&o.ra?o.ra:"—"}</b></div><div class="stat"><span>練習紀錄</span><b>0 次</b></div>`;
+  const body=`${vd(dOf(s,"mo"),s.t,o?o.t:null,"",CMP.mo)}${s.pa!=null?vd(s.d,s.pa,s.t,"",CMP.pm).replace('class="verdict','style="margin-top:8px" class="verdict'):""}
+    <div class="chart">${chart(pts,s.pa??null,s.en+" 成績曲線")}</div><div class="stats">${stats}</div>
+    <div class="hist"><table><thead><tr><th>日期</th><th>考卷</th><th class="r">分數</th></tr></thead><tbody>${hist.map(r=>`<tr${r.o?' style="background:#eef3f4"':""}><td class="num">${r.d}</td><td>${r.lbl}</td><td class="r num ${bandCls(r.v)}" style="${r.v!=null&&r.v<60?"":"background:none"}">${r.v??`<span class="tiny muted">${r.why}</span>`}</td></tr>`).join("")}</tbody></table></div>`;
+  $("dlgBody").innerHTML=`<div class="dlg-h"><div><h3>${s.cn?s.cn+" ":""}${s.en}</h3><p>${s.cls} 班 · ${s.lv} 級數${s.t!=null?` · 11/7 模擬考 <b>${s.t}</b>`:""}${o&&o.t!=null?` · 11/15 正式考 <b>${o.t}</b>（${catLbl(o.cat)}）`:""}</p></div><button class="x" id="dlgX" aria-label="關閉">×</button></div>${body}`;
   $("ov").hidden=false;$("dlgX").focus();
 }
 function closeDlg(){$("ov").hidden=true}
@@ -560,9 +601,11 @@ document.addEventListener("click",e=>{
   if(e.target.id==="ov"||e.target.closest("#dlgX")){closeDlg();return}
   const lg=e.target.closest("[data-cat]");if(lg){state.cat=state.cat===lg.dataset.cat?"all":lg.dataset.cat;renderMock();return}
   const c=e.target.closest("[data-cls]");if(c){state.cls=c.dataset.cls;state.cat="all";render();if(!c.closest(".filters"))window.scrollTo({top:0,behavior:"smooth"});return}
+  const ex=e.target.closest("[data-exam]");if(ex){state.exam=ex.dataset.exam;state.cat="all";renderMock();save();return}
+  const cm=e.target.closest("[data-cmp]");if(cm){state.cmp=cm.dataset.cmp;renderProgress();save();return}
   const y=e.target.closest("[data-yr]");if(y){state.yr=y.dataset.yr;render();return}
   const th=e.target.closest("th[data-k]");if(th){const k=th.dataset.k;state.dir=state.sk===k?-state.dir:(["t","l","r"].includes(k)?-1:1);state.sk=k;renderMockList();return}
-  const tr=e.target.closest("tr[data-sid]");if(tr){const s=ALLST.find(x=>sid(x)===tr.dataset.sid);if(s&&s.pr)openStudent(s)}
+  const tr=e.target.closest("tr[data-sid]");if(tr){const s=ALLST.find(x=>sid(x)===tr.dataset.sid);if(s)openStudent(s)}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDlg()});
 window.addEventListener("hashchange",()=>{viewFromHash();render()});
@@ -678,10 +721,10 @@ window.amcDb=function(A){
   const on=(col,fn)=>A.watch(col,docs=>{fn(docs.map(d=>cleanObj(d)));build();render()},()=>setNote(false,"資料讀取中斷","網頁輸入的成績暫時無法更新，請重新整理頁面。"));
   on("mock",d=>{DBM=d});on("practice",d=>{DBP=d.filter(x=>typeof x.k==="number")});
 };
-window.amcBoot=function(d){RAW=d.RAW||{};ABS=d.ABS||{};MAKEUP=d.MAKEUP||{};PRACTICE=d.PRACTICE||{};ALIAS=d.ALIAS||{};
+window.amcBoot=function(d){RAW=d.RAW||{};ABS=d.ABS||{};MAKEUP=d.MAKEUP||{};PRACTICE=d.PRACTICE||{};ALIAS=d.ALIAS||{};OFFICIAL=d.OFFICIAL||{rows:[]};
   build();viewFromHash();initEntry();render();$("gate").hidden=true};
 function renderSum(){const nt=tested(S).length,na=S.filter(s=>s.cat==="abs").length,nm=S.filter(s=>s.mk).length;
- $("sum").textContent=`${classes.length} 個班 · ${S.length} 位學生 · 2026/11/7 英檢模擬考已考 ${nt} 人${nm?`（含補考 ${nm}）`:""}${na?`，待補考 ${na}`:""}`;}
+ $("sum").textContent=`${classes.length} 個班 · 11/15 正式考 ${tested(SO).length} 人有成績 · 11/7 模擬考已考 ${nt} 人${nm?`（含補考 ${nm}）`:""}${na?`，待補考 ${na}`:""}`;}
 
 </script>
 
@@ -708,12 +751,19 @@ function start(data,u){
   if(started){location.reload();return}started=true;
   document.getElementById("who").textContent=u.email;
   window.amcBoot(data);
+  document.getElementById("reBtn").onclick=async()=>{const f=document.getElementById("reFile").files[0],m=document.getElementById("reMsg");
+    if(!f){m.className="msg err";m.textContent="請先選擇 amc-seed.json";return}
+    try{const text=await f.text(),d=JSON.parse(text);if(!d.RAW||!d.PRACTICE)throw new Error("format");
+      m.className="msg";m.textContent="匯入中…";
+      await setDoc(doc(fs,"amcScores","base"),{json:text,updated:Date.now(),by:u.email});m.textContent="已更新 ✓ 重新載入中…";setTimeout(()=>location.reload(),800)}
+    catch(e){m.className="msg err";m.textContent=e.code==="permission-denied"?"這個帳號沒有匯入權限。":"檔案格式不對，請選 amc-seed.json。"}};
   window.amcDb({
     set:(c,id,d)=>setDoc(doc(fs,"amcScores_"+c,id),d),
     del:(c,id)=>deleteDoc(doc(fs,"amcScores_"+c,id)),
     watch:(c,cb,err)=>onSnapshot(collection(fs,"amcScores_"+c),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),err)
   });
 }
+window.amcReimport=null;
 function importForm(u){
   gate(`<p>第一次使用，請匯入成績資料檔<br><b>amc-seed.json</b></p><input type="file" id="gFile" accept=".json,application/json"><button class="btn" id="gImp">匯入</button><p class="tiny muted" id="gMsg">登入帳號：${esc(u.email)}</p>`);
   document.getElementById("gImp").onclick=async()=>{const f=document.getElementById("gFile").files[0],m=document.getElementById("gMsg");
