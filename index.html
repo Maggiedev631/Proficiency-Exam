@@ -142,6 +142,12 @@ tr.click{cursor:pointer} tr.click:hover td{background:#faf6ec}
 .gate-card p{margin:0;line-height:1.7} #gateBody{display:flex;flex-direction:column;gap:12px;align-items:center;width:100%}
 .gate-card input[type=file]{font:inherit;font-size:.85rem;max-width:100%}
 .who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted)} section[hidden]{display:none}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline;margin-bottom:14px}
+.kpi{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi span{font-size:.78rem;color:var(--muted);letter-spacing:.04em}
+.kpi b{font-family:var(--f-num);font-size:1.9rem;line-height:1.1;color:var(--ink)}
+.kpi b small{font-size:.9rem;color:var(--muted);font-weight:500;margin-left:4px}
+.kpi.main b{font-size:2.4rem;color:var(--sage-deep)}
 .gsearch{position:relative;z-index:30}
 .gsearch>svg{position:absolute;left:18px;top:50%;width:22px;height:22px;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 #gq{width:100%;font:inherit;font-size:1.12rem;padding:15px 18px 15px 52px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 2px 10px rgba(47,48,44,.05)}
@@ -157,6 +163,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:#faf6ec}
 .seg button{all:unset;cursor:pointer;padding:8px 18px;border-radius:9px;font-family:var(--f-head);font-weight:600;font-size:.98rem;color:var(--muted)}
 .seg button.on{background:var(--ink);color:var(--card)} .seg button:focus-visible{outline:2px solid var(--sage)} .filters[hidden]{display:none}
 nav a.nav-entry{margin-left:auto;color:var(--sage-deep)}
+nav a.nav-entry2{color:var(--sage-deep)} nav a.nav-entry2.on{border-bottom-color:var(--terra);color:var(--ink)}
 nav a.nav-entry.on{border-bottom-color:var(--terra);color:var(--ink)}
 .form{display:flex;flex-direction:column;gap:14px}
 .frm{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
@@ -221,7 +228,8 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
     <a href="#mock" data-v="mock">考試成績</a>
     <a href="#practice" data-v="practice">練習成績</a>
     <a href="#progress" data-v="progress">進退步</a>
-    <a href="#entry" data-v="entry" class="nav-entry">＋ 輸入成績</a>
+    <a href="#report" data-v="report" class="nav-entry">⤓ 下載報告</a>
+    <a href="#entry" data-v="entry" class="nav-entry2">＋ 輸入成績</a>
   </nav>
 
   <div class="gsearch" role="search">
@@ -239,6 +247,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
   <section id="v-mock" class="grid-wrap">
     <div class="seg" id="examSeg" role="tablist"><button data-exam="official">11/15 正式考</button><button data-exam="mock">11/7 模擬考</button></div>
     <div class="card"><div class="pad">
+      <div class="kpis" id="kpis"></div>
       <div class="dist" id="dist"></div>
       <div class="legend" id="legend"></div>
     </div></div>
@@ -266,6 +275,9 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
     <div id="grids" class="grid-wrap"></div>
     <p class="note">分數 60 以下標紅底、60–69 標黃字、90 以上標綠字。欄位依練習日期排序；「11/7」欄是模擬考成績。</p>
   </section>
+
+  <!-- 下載報告 -->
+  <section id="v-report" class="grid-wrap" hidden></section>
 
   <!-- 輸入成績 -->
   <section id="v-entry" class="grid-wrap" hidden>
@@ -406,7 +418,7 @@ function build(){
 const state={view:"mock",exam:"official",cmp:"mo",cls:"all",yr:"all",cat:"all",q:"",sk:"t",dir:-1};
 try{Object.assign(state,JSON.parse(localStorage.getItem("amcView2")||"{}"))}catch(e){}
 function save(){try{localStorage.setItem("amcView2",JSON.stringify({cls:state.cls,yr:state.yr,exam:state.exam,cmp:state.cmp}))}catch(e){}}
-function viewFromHash(){const h=location.hash.slice(1);if(["mock","practice","progress","entry"].includes(h))state.view=h}
+function viewFromHash(){const h=location.hash.slice(1);if(["mock","practice","progress","entry","report"].includes(h))state.view=h}
 
 /* ---------- 共用 ---------- */
 function bandCls(v){return v==null?"s-na":v<60?"s-fail":v<70?"s-warn":v>=90?"s-b90":""}
@@ -482,7 +494,8 @@ function mockPool(){return EX().filter(s=>state.cls==="all"||s.cls===state.cls)}
 function renderMock(){
   document.querySelectorAll("#examSeg button").forEach(b=>b.classList.toggle("on",b.dataset.exam===state.exam));
   $("thRa").hidden=!isOff();
-  const p=mockPool(),n=tested(p).length;
+  const p=mockPool(),n=tested(p).length,ps=tested(p).filter(s=>s.t>=60).length;
+  $("kpis").innerHTML=`<div class="kpi main"><span>通過率（60 分以上）</span><b>${n?Math.round(ps/n*100):"—"}%</b></div><div class="kpi"><span>通過人數</span><b>${ps}<small>／${n} 人</small></b></div><div class="kpi"><span>平均分數</span><b>${n?r1(avg(tested(p).map(s=>s.t))).toFixed(1):"—"}</b></div>${p.length-n?`<div class="kpi"><span>${absLbl()}</span><b>${p.length-n}<small>人</small></b></div>`:""}`;
   $("dist").innerHTML=CATS.filter(c=>c.k!=="abs").map(c=>{const k=p.filter(s=>s.cat===c.k).length;return k?`<i style="width:${k/n*100}%;background:${c.dot}" title="${c.lbl} ${k} 人"></i>`:""}).join("");
   $("legend").innerHTML=CATS.map(c=>{const k=p.filter(s=>s.cat===c.k).length;if(c.k==="abs"&&!k&&isOff())return "";
     return `<button class="lg${state.cat===c.k?" on":""}" data-cat="${c.k}" style="--dot:${c.dot}"><span class="t">${c.k==="abs"?absLbl():c.lbl}${c.sub&&!(c.k==="abs"&&isOff())?" · "+c.sub:""}</span><b class="c-${c.k}">${k}</b><small>${c.k==="abs"?"人":n?Math.round(k/n*100)+"%":"—"}</small></button>`}).join("");
@@ -569,7 +582,7 @@ function renderProgress(){
     else{const nm=a=>a.length?a.slice().sort((x,y)=>dOf(y)-dOf(x)).map(s=>`${s.en} <span class="num">${dOf(s)>0?"+":""}${dOf(s)}</span>`).join("、"):"—";
       const pts=withMock(withMock(c.ex.slice(),{lbl:"11/7",sub:"模擬考",v:c.mock,official:true,k:MOCK_K}),{lbl:"11/15",sub:"正式考",v:c.off,official:true,k:OFF_K});
       const nm2=c.pool.filter(s=>dOf(s)==null);
-      box.innerHTML=`<div class="card"><h2>${state.cls} 班平均曲線 <span>${lv} 級數 · 藍點為 11/7 模擬考與 11/15 正式考</span></h2>${vd(c.d,c.a,c.b,"班平均 ",L)}<div class="chart">${chart(pts,null,state.cls+" 班平均曲線")}</div>
+      box.innerHTML=`<div class="card"><h2>${state.cls} 班平均曲線 <span>${lv} 級數 · 藍點為 11/7 模擬考與 11/15 正式考 <button class="btn ghost sm" data-png="cls" data-t="${state.cls}班">下載圖片</button></span></h2>${vd(c.d,c.a,c.b,"班平均 ",L)}<div class="chart">${chart(pts,null,state.cls+" 班平均曲線")}</div>
       <div class="groups"><div><b class="up">▲ 進步 ${c.up.length} 人</b><span>${nm(c.up)}</span></div><div><b class="flat">● 持平 ${c.flat.length} 人</b><span>${nm(c.flat)}</span></div><div><b class="down">▼ 退步 ${c.down.length} 人</b><span>${nm(c.down)}</span></div>${nm2.length?`<div><b class="flat">無法比較</b><span>${nm2.map(s=>s.en).join("、")}</span></div>`:""}</div></div>`;}
   }
   const base=state.cmp==="pm"?(state.cls==="all"?Object.values(PS).flat():(PS[state.cls]||[])):ALLST.filter(s=>state.cls==="all"||s.cls===state.cls);
@@ -594,7 +607,7 @@ function openStudent(s){
   const body=`${vd(dOf(s,"mo"),s.t,o?o.t:null,"",CMP.mo)}${s.pa!=null?vd(s.d,s.pa,s.t,"",CMP.pm).replace('class="verdict','style="margin-top:8px" class="verdict'):""}
     <div class="chart">${chart(pts,s.pa??null,s.en+" 成績曲線")}</div><div class="stats">${stats}</div>
     <div class="hist"><table><thead><tr><th>日期</th><th>考卷</th><th class="r">分數</th></tr></thead><tbody>${hist.map(r=>`<tr${r.o?' style="background:#eef3f4"':""}><td class="num">${r.d}</td><td>${r.lbl}</td><td class="r num ${bandCls(r.v)}" style="${r.v!=null&&r.v<60?"":"background:none"}">${r.v??`<span class="tiny muted">${r.why}</span>`}</td></tr>`).join("")}</tbody></table></div>`;
-  $("dlgBody").innerHTML=`<div class="dlg-h"><div><h3>${s.cn?s.cn+" ":""}${s.en}</h3><p>${s.cls} 班 · ${s.lv} 級數${s.t!=null?` · 11/7 模擬考 <b>${s.t}</b>`:""}${o&&o.t!=null?` · 11/15 正式考 <b>${o.t}</b>（${catLbl(o.cat)}）`:""}</p></div><button class="x" id="dlgX" aria-label="關閉">×</button></div>${body}`;
+  $("dlgBody").innerHTML=`<div class="dlg-h"><div><h3>${s.cn?s.cn+" ":""}${s.en}</h3><p>${s.cls} 班 · ${s.lv} 級數${s.t!=null?` · 11/7 模擬考 <b>${s.t}</b>`:""}${o&&o.t!=null?` · 11/15 正式考 <b>${o.t}</b>（${catLbl(o.cat)}）`:""}</p></div><div style="display:flex;gap:6px;align-items:center">${s.pr||s.o?`<button class="btn ghost sm" data-png="dlg" data-t="${s.cls} ${s.cn||""} ${s.en}">下載圖片</button>`:""}<button class="x" id="dlgX" aria-label="關閉">×</button></div></div>${body}`;
   $("ov").hidden=false;$("dlgX").focus();
 }
 function closeDlg(){$("ov").hidden=true}
@@ -603,10 +616,11 @@ function closeDlg(){$("ov").hidden=true}
 function render(){
   if(!classes.length)return;
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===state.view));
-  ["mock","practice","progress","entry"].forEach(v=>$("v-"+v).hidden=state.view!==v);
-  $("filters").hidden=state.view==="entry";
+  ["mock","practice","progress","entry","report"].forEach(v=>$("v-"+v).hidden=state.view!==v);
+  $("filters").hidden=state.view==="entry"||state.view==="report";
   renderSum();
   if(state.view==="entry"){renderEntryList();save();return}
+  if(state.view==="report"){renderReport();save();return}
   renderFilters();
   if(state.view==="mock")renderMock();else if(state.view==="practice")renderPractice();else renderProgress();
   save();
@@ -728,6 +742,113 @@ function entryAct(b){const {act,type,id}=b.dataset;
     b.disabled=true;b.textContent="刪除中…";
     DB.collection(type==="m"?"mock":"practice").doc(id).delete().catch(()=>{b.disabled=false;b.classList.remove("arm");b.textContent="刪除失敗，再試一次"})}
 }
+/* ---------- 下載報告：Excel 總表與圖表圖片 ---------- */
+function dlBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function today8(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
+function svgToPng(svg,name,title,sub){
+  const css=getComputedStyle(document.documentElement);
+  let src=svg.outerHTML.replace(/var\(--([\w-]+)\)/g,(m,v)=>css.getPropertyValue("--"+v).trim()||"#2f302c");
+  if(!/xmlns=/.test(src))src=src.replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg"');
+  src=src.replace("<svg",'<svg font-family="PingFang TC, Noto Sans TC, Microsoft JhengHei, sans-serif"');
+  const vb=svg.viewBox.baseVal,W=vb.width,H=vb.height,sc=2,top=title?(sub?78:56):16;
+  const img=new Image();
+  img.onload=()=>{const c=document.createElement("canvas");c.width=(W+40)*sc;c.height=(H+top+20)*sc;const g=c.getContext("2d");g.scale(sc,sc);
+    g.fillStyle=css.getPropertyValue("--card").trim()||"#fff";g.fillRect(0,0,W+40,H+top+20);
+    if(title){g.fillStyle=css.getPropertyValue("--ink").trim();g.font='700 20px "Noto Serif TC","PingFang TC",serif';g.fillText(title,20,36);
+      if(sub){g.fillStyle=css.getPropertyValue("--muted").trim();g.font='13px "Noto Sans TC","PingFang TC",sans-serif';g.fillText(sub,20,60)}}
+    g.drawImage(img,20,top,W,H);c.toBlob(b=>dlBlob(b,name),"image/png")};
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(src);
+}
+function pngBtn(id,label){return `<button class="btn ghost sm" data-png="${id}">${label||"下載圖片"}</button>`}
+let XLSXP=null;
+function loadXlsx(){return XLSXP||(XLSXP=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";s.onload=()=>ok(window.XLSX);s.onerror=()=>{XLSXP=null;no()};document.head.appendChild(s)}))}
+function clsStats(cls){
+  const off=SO.filter(s=>cls==="all"||s.cls===cls),T=tested(off),mk=S.filter(s=>(cls==="all"||s.cls===cls)&&s.t!=null);
+  const pair=ALLST.filter(s=>(cls==="all"||s.cls===cls)&&dOf(s,"mo")!=null),D=pair.map(s=>dOf(s,"mo"));
+  const n=k=>T.filter(s=>s.cat===k).length;
+  return {n:T.length,avg:T.length?r1(avg(T.map(s=>s.t))):null,fail:n("fail"),warn:n("warn"),b70:n("b70"),b80:n("b80"),b90:n("b90"),abs:off.length-T.length,
+    pass:T.length?Math.round(T.filter(s=>s.t>=60).length/T.length*100):null,passN:T.filter(s=>s.t>=60).length,mpass:mk.length?Math.round(mk.filter(s=>s.t>=60).length/mk.length*100):null,mock:mk.length?r1(avg(mk.map(s=>s.t))):null,
+    d:D.length?r1(avg(D)):null,up:D.filter(x=>x>=3).length,flat:D.filter(x=>x>-3&&x<3).length,down:D.filter(x=>x<=-3).length};
+}
+async function downloadExcel(btn){
+  const msg=$("xlMsg");msg.className="msg";msg.textContent="準備中…";btn.disabled=true;
+  try{const X=await loadXlsx(),wb=X.utils.book_new();
+    const add=(name,rows,w)=>{const ws=X.utils.aoa_to_sheet(rows);ws["!cols"]=w.map(x=>({wch:x}));X.utils.book_append_sheet(wb,ws,name)};
+    const h1=["班級","級數","正式考人數","正式考平均","未通過(<60)","需加強(60-69)","70-79","80-89","90-100","缺考","通過率%","11/7模擬考通過率%","11/7模擬考平均","模擬考→正式考","進步人數","持平人數","退步人數"];
+    const st=c=>{const x=clsStats(c);return [x.n,x.avg,x.fail,x.warn,x.b70,x.b80,x.b90,x.abs,x.pass,x.mpass,x.mock,x.d,x.up,x.flat,x.down]};
+    add("各班統計",[h1,...classes.map(c=>[c.cls,c.lv,...st(c.cls)]),["全校","",...st("all")]],[7,6,10,10,10,11,7,7,8,6,8,15,13,13,8,8,8]);
+    const mo=s=>s.ref?s.ref.t:null,dd=s=>s.ref?dOf(s.ref,"mo"):null;
+    const offRows=SO.slice().sort((a,b)=>ord(a.cls)-ord(b.cls)||(b.t??-1)-(a.t??-1));
+    add("11-15正式考名單",[["班級","級數","中文姓名","英文名","聽力","閱讀","文法/寫作","總分","當區排名","分類","11/7模擬考","進退步"],
+      ...offRows.map(s=>[s.cls,s.lv,s.cn,s.en,s.l,s.r,s.x,s.t??"缺考",s.ra,s.t==null?"缺考":catLbl(s.cat),mo(s),dd(s)])],[7,6,10,10,6,6,9,7,9,9,11,8]);
+    const care=SO.filter(s=>s.t==null||s.t<70).sort((a,b)=>(a.t??-1)-(b.t??-1));
+    add("需關注名單",[["班級","級數","中文姓名","英文名","聽力","閱讀","文法/寫作","正式考總分","分類","11/7模擬考","進退步"],
+      ...care.map(s=>[s.cls,s.lv,s.cn,s.en,s.l,s.r,s.x,s.t??"缺考",s.t==null?"缺考":catLbl(s.cat),mo(s),dd(s)])],[7,6,10,10,6,6,9,10,9,11,8]);
+    add("11-7模擬考名單",[["班級","級數","中文姓名","英文名","聽力","閱讀","總分","分類","補考日期"],
+      ...S.slice().sort((a,b)=>ord(a.cls)-ord(b.cls)||(b.t??-1)-(a.t??-1)).map(s=>[s.cls,s.lv,s.cn,s.en,s.l,s.r,s.t??"待補考",s.cat==="abs"?"待補考":catLbl(s.cat),s.mk||""])],[7,6,10,10,6,6,7,9,9]);
+    const pr=[];classes.forEach(c=>(PS[c.cls]||[]).forEach(s=>s.pr.forEach(p=>pr.push([c.cls,s.cn||"",s.en,p.d,ylbl(p.y),p.v??p.why]))));
+    add("練習成績",[["班級","中文姓名","英文名","日期","考卷","分數"],...pr],[7,10,10,7,14,8]);
+    X.writeFile(wb,`名間分校英檢成績_${today8()}.xlsx`);msg.textContent="已下載 ✓";
+  }catch(e){msg.className="msg err";msg.textContent="下載失敗，請檢查網路後再試一次。"}
+  btn.disabled=false;
+}
+function barsChart(){
+  const data=classes.map(c=>({c:c.cls,lv:c.lv,...clsStats(c.cls)}));
+  const W=760,H=320,L=40,R=16,T=30,B=46,lo=40,hi=100,n=data.length,gw=(W-L-R)/n,bw=Math.min(18,gw/2-4);
+  const y=v=>T+(hi-Math.max(lo,v))*(H-T-B)/(hi-lo);let g="";
+  for(let v=40;v<=100;v+=20)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line-soft)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`;
+  data.forEach((d,i)=>{const cx=L+gw*i+gw/2;
+    [[d.mock,"var(--slate)",-1],[d.avg,"var(--sage-deep)",1]].forEach(([v,col,sgn])=>{if(v==null)return;const x=cx+(sgn<0?-bw-1:1);
+      g+=`<rect x="${x}" y="${y(v)}" width="${bw}" height="${y(lo)-y(v)}" rx="3" fill="${col}"/><text x="${x+bw/2}" y="${y(v)-5}" text-anchor="middle" font-size="9.5" fill="var(--ink)">${Math.round(v)}</text>`});
+    g+=`<text x="${cx}" y="${H-B+18}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${d.c}</text><text x="${cx}" y="${H-B+33}" text-anchor="middle" font-size="10" fill="var(--muted)">${d.lv}</text>`;});
+  g+=`<rect x="${W-R-210}" y="4" width="10" height="10" rx="2" fill="var(--slate)"/><text x="${W-R-195}" y="13" font-size="11" fill="var(--ink)">11/7 模擬考平均</text><rect x="${W-R-95}" y="4" width="10" height="10" rx="2" fill="var(--sage-deep)"/><text x="${W-R-80}" y="13" font-size="11" fill="var(--ink)">11/15 正式考平均</text>`;
+  return `<svg id="chBars" viewBox="0 0 ${W} ${H}" role="img" aria-label="各班平均比較">${g}</svg>`;
+}
+function passChart(){
+  const data=[...classes.map(c=>({c:c.cls,lv:c.lv,...clsStats(c.cls)})),{c:"全校",lv:"",...clsStats("all")}];
+  const W=760,H=320,L=44,R=16,T=30,B=46,n=data.length,gw=(W-L-R)/n,bw=Math.min(18,gw/2-4);
+  const y=v=>T+(100-v)*(H-T-B)/100;let g="";
+  for(let v=0;v<=100;v+=25)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line-soft)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}%</text>`;
+  data.forEach((d,i)=>{const cx=L+gw*i+gw/2,all=d.c==="全校";
+    if(all)g+=`<rect x="${L+gw*i+2}" y="${T-6}" width="${gw-4}" height="${H-B-T+6}" rx="6" fill="var(--sage-soft)" opacity=".6"/>`;
+    [[d.mpass,"var(--slate)",-1],[d.pass,"var(--sage-deep)",1]].forEach(([v,col,sgn])=>{if(v==null)return;const x=cx+(sgn<0?-bw-1:1);
+      g+=`<rect x="${x}" y="${y(v)}" width="${bw}" height="${y(0)-y(v)}" rx="3" fill="${col}"/><text x="${x+bw/2}" y="${y(v)-5}" text-anchor="middle" font-size="9.5" fill="var(--ink)">${v}</text>`});
+    g+=`<text x="${cx}" y="${H-B+18}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${d.c}</text><text x="${cx}" y="${H-B+33}" text-anchor="middle" font-size="10" fill="var(--muted)">${d.lv}</text>`;});
+  g+=`<rect x="${W-R-230}" y="4" width="10" height="10" rx="2" fill="var(--slate)"/><text x="${W-R-215}" y="13" font-size="11" fill="var(--ink)">11/7 模擬考通過率</text><rect x="${W-R-105}" y="4" width="10" height="10" rx="2" fill="var(--sage-deep)"/><text x="${W-R-90}" y="13" font-size="11" fill="var(--ink)">11/15 正式考通過率</text>`;
+  return `<svg id="chPass" viewBox="0 0 ${W} ${H}" role="img" aria-label="各班通過率">${g}</svg>`;
+}
+function passTable(){
+  const row=(c,lv,x)=>`<tr${c==="全校"?' class="foot"':""}><td>${c==="全校"?c:`<span class="clsTag">${c}</span>`}</td><td>${lv}</td><td class="r num">${x.n}</td><td class="r num">${x.passN}</td><td class="r num" style="font-weight:700;color:${x.pass==null?"inherit":x.pass>=90?"var(--sage-deep)":x.pass<80?"var(--terra)":"var(--ink)"}">${x.pass??"—"}%</td><td class="r num">${x.mpass??"—"}%</td><td class="r num">${x.avg??"—"}</td></tr>`;
+  return `<table><thead><tr><th>班級</th><th>級數</th><th class="r">應考</th><th class="r">通過</th><th class="r">正式考通過率</th><th class="r">模擬考通過率</th><th class="r">正式考平均</th></tr></thead><tbody>${classes.map(c=>row(c.cls,c.lv,clsStats(c.cls))).join("")}${row("全校","",clsStats("all"))}</tbody></table>`;
+}
+function bandChart(){
+  const bands=[["fail","未通過"],["warn","60–69"],["b70","70–79"],["b80","80–89"],["b90","90–100"]];
+  const cnt=(L,k)=>L.filter(s=>s.cat===k).length,M=tested(S),O=tested(SO),max=Math.max(...bands.map(([k])=>Math.max(cnt(M,k),cnt(O,k))));
+  const W=760,H=270,L=40,R=16,T=46,B=34,gw=(W-L-R)/bands.length,bw=Math.min(46,gw/2-8),y=v=>T+(max-v)*(H-T-B)/max;let g="";
+  bands.forEach(([k,lbl],i)=>{const cx=L+gw*i+gw/2,col=`var(--${k})`;
+    [[cnt(M,k),-1,.45],[cnt(O,k),1,1]].forEach(([v,sgn,op])=>{const x=cx+(sgn<0?-bw-2:2);g+=`<rect x="${x}" y="${y(v)}" width="${bw}" height="${y(0)-y(v)}" rx="4" fill="${col}" opacity="${op}"/><text x="${x+bw/2}" y="${y(v)-6}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${v}</text>`});
+    g+=`<text x="${cx}" y="${H-B+20}" text-anchor="middle" font-size="12.5" fill="var(--ink)">${lbl}</text>`});
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><rect x="${W-R-200}" y="4" width="10" height="10" rx="2" fill="var(--sage-deep)" opacity=".45"/><text x="${W-R-185}" y="13" font-size="11" fill="var(--ink)">11/7 模擬考</text><rect x="${W-R-95}" y="4" width="10" height="10" rx="2" fill="var(--sage-deep)"/><text x="${W-R-80}" y="13" font-size="11" fill="var(--ink)">11/15 正式考</text>`;
+  return `<svg id="chBands" viewBox="0 0 ${W} ${H}" role="img" aria-label="分數區間人數">${g}</svg>`;
+}
+function renderReport(){
+  const a=clsStats("all");
+  $("v-report").innerHTML=`
+  <div class="card"><h2>成績總表 Excel <span>一個檔案、五個工作表</span></h2><div class="pad form">
+    <p class="hint" style="font-size:.9rem;color:var(--ink)">包含：各班統計（人數、平均、各區間人數、通過率、進退步）、11/15 正式考名單、需關注名單（70 分以下與缺考）、11/7 模擬考名單、練習成績。</p>
+    <div class="frm act"><button class="btn" id="xlBtn">下載 Excel 總表</button><span class="msg" id="xlMsg"></span></div></div></div>
+  <div class="card"><h2>重點摘要 <span>11/15 正式考，可直接念給老闆聽</span></h2><div class="pad"><p style="margin:0;line-height:1.9">全校 ${classes.length} 班，正式考 ${a.n} 人有成績（缺考 ${a.abs} 人），平均 <b>${a.avg}</b> 分，通過率 <b>${a.pass}%</b>。90 分以上 <b>${a.b90}</b> 人、80–89 分 ${a.b80} 人、70–79 分 ${a.b70} 人、60–69 分 ${a.warn} 人、未通過 <b class="c-fail">${a.fail}</b> 人。跟 11/7 模擬考比，同一批學生平均 ${a.d>=0?"進步":"退步"} <b>${Math.abs(a.d)}</b> 分，進步 ${a.up} 人、持平 ${a.flat} 人、退步 ${a.down} 人。</p></div></div>
+  <div class="card" id="passCard"><h2>各班通過率 <span>60 分以上算通過 ${pngBtn("chPass")}</span></h2><div class="chart">${passChart()}</div><div class="scroll" style="margin-top:8px">${passTable()}</div></div>
+  <div class="card"><h2>各班平均比較 <span>${pngBtn("chBars")}</span></h2><div class="chart">${barsChart()}</div></div>
+  <div class="card"><h2>分數區間人數 <span>${pngBtn("chBands")}</span></h2><div class="chart">${bandChart()}</div></div>
+  <p class="note">圖片下載後可以直接貼到簡報或 LINE。班級和學生的曲線圖，在「進退步」分頁和學生個人頁也都有「下載圖片」按鈕。</p>`;
+  $("xlBtn").onclick=e=>downloadExcel(e.currentTarget);
+}
+const PNG_TITLES={chPass:["各班通過率","60 分以上算通過 · 11/7 模擬考 vs 11/15 正式考"],chBars:["各班平均比較","11/7 模擬考 vs 11/15 正式考"],chBands:["分數區間人數","11/7 模擬考 vs 11/15 正式考"]};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-png]");if(!b)return;const id=b.dataset.png,svg=document.querySelector(id==="dlg"?"#dlgBody .chart svg":id==="cls"?"#classTrend .chart svg":"#"+id);if(!svg)return;
+  const t=id==="dlg"?[b.dataset.t,"成績曲線"]:id==="cls"?[b.dataset.t,"班平均曲線"]:PNG_TITLES[id];
+  svgToPng(svg,`${t[0]}_${today8()}.png`,`名間分校 · ${t[0]}`,t[1])});
+
 /* ---------- 全站搜尋 ---------- */
 let gAct=0,gList=[];
 function gPool(){return [...ALLST,...SO.filter(o=>!o.ref)]}
