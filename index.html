@@ -728,6 +728,28 @@ function entryAct(b){const {act,type,id}=b.dataset;
     b.disabled=true;b.textContent="刪除中…";
     DB.collection(type==="m"?"mock":"practice").doc(id).delete().catch(()=>{b.disabled=false;b.classList.remove("arm");b.textContent="刪除失敗，再試一次"})}
 }
+/* ---------- 全站搜尋 ---------- */
+let gAct=0,gList=[];
+function gPool(){return [...ALLST,...SO.filter(o=>!o.ref)]}
+function gSearch(){
+  const q=$("gq").value.trim().toLowerCase(),box=$("gres");
+  if(!q||!classes.length){box.hidden=true;gList=[];return}
+  gList=gPool().filter(s=>((s.cn||"")+" "+s.en+" "+s.cls).toLowerCase().includes(q)).slice(0,30);gAct=0;
+  box.hidden=false;
+  box.innerHTML=gList.length?gList.map((s,i)=>{const isSO=SO.includes(s),mk=isSO?null:s.t,off=isSO?s.t:(s.o?s.o.t:null);
+    return `<button role="option" data-gi="${i}" class="${i===0?"act":""}"><span class="clsTag">${s.cls}</span><span class="nm">${s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:`<span class="cn">${s.en}</span>`}</span><span class="sc2">11/7 <b>${mk??"—"}</b> · 11/15 <b>${off??"—"}</b></span></button>`}).join("")
+    :`<div class="none">找不到「${$("gq").value.trim().replace(/[<>&"]/g,"")}」</div>`;
+}
+function gOpen(i){const s=gList[i];if(!s)return;$("gres").hidden=true;
+  if(ALLST.includes(s))openStudent(s);
+  else{$("dlgBody").innerHTML=`<div class="dlg-h"><div><h3>${s.cn} ${s.en}</h3><p>${s.cls} 班 · 11/15 正式考 ${s.t==null?"缺考":"<b>"+s.t+"</b> 分"}</p></div><button class="x" id="dlgX" aria-label="關閉">×</button></div><div class="pad muted">這位學生沒有其他成績紀錄，畫不出曲線。</div>`;$("ov").hidden=false}}
+$("gq").addEventListener("input",gSearch);
+$("gq").addEventListener("focus",gSearch);
+$("gq").addEventListener("keydown",e=>{const btns=[...document.querySelectorAll("#gres button")];
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!btns.length)return;e.preventDefault();gAct=(gAct+(e.key==="ArrowDown"?1:btns.length-1))%btns.length;btns.forEach((b,i)=>b.classList.toggle("act",i===gAct));btns[gAct].scrollIntoView({block:"nearest"})}
+  else if(e.key==="Enter"){e.preventDefault();gOpen(gAct)}
+  else if(e.key==="Escape"){$("gres").hidden=true}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-gi]");if(b){gOpen(+b.dataset.gi);return}if(!e.target.closest(".gsearch"))$("gres").hidden=true});
 function saveBlock(){return !DB?"還沒連上資料庫，請重新整理頁面。":"你目前只有檢視權限，無法儲存。"}
 window.amcDb=function(A){
   DB={collection:c=>({doc:id=>({set:d=>A.set(c,id,d),delete:()=>A.del(c,id)})})};CANW=true;
