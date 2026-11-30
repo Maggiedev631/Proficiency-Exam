@@ -406,11 +406,11 @@ function build(){
     }}
   YEARS=[...new Set(Object.values(PM).flatMap(P=>P.order.map(c=>c.g)))].sort((a,b)=>a==="單元"?1:b==="單元"?-1:b-a);
   ALLST=[...S,...Object.values(PS).flat().filter(s=>s.noMock)];
-  SO=(OFFICIAL.rows||[]).map(([cls,cn,en,l,r,x,t,ra])=>{
+  SO=(OFFICIAL.rows||[]).map(([cls,cn,en,l,r,x,t,ra,mk])=>{
     const c=classes.find(z=>z.cls===cls);if(!c)return null;
     const same=ALLST.filter(z=>z.cls===cls&&z.en===en);
     const ref=ALLST.find(z=>z.cls===cls&&z.cn===cn)||(same.length===1&&!same[0].cn?same[0]:null);
-    const o={cls,lv:c.lv,cn,en,l,r,x,t,ra,cat:t==null?"abs":catOf(t),why:t==null?"缺考":undefined,ref};
+    const o={cls,lv:c.lv,cn,en,l,r,x,t,ra,mk:mk?true:undefined,cat:t==null?"abs":catOf(t),why:t==null?"缺考":undefined,ref};
     if(ref)ref.o=o;return o}).filter(Boolean);
 }
 
@@ -514,7 +514,7 @@ function renderMockList(){
   const th=document.querySelector(`#v-mock th[data-k="${state.sk}"]`);if(th)th.setAttribute("aria-sort",state.dir<0?"descending":"ascending");
   $("listTitle").innerHTML=`${examLbl()} · ${state.cls==="all"?"":state.cls+" 班 · "}${state.cat==="all"?"全部學生":state.cat==="abs"?absLbl():catLbl(state.cat)} <span>${rows.length} 人${state.cat!=="all"?' · <button class="chip" data-cat="all" style="padding:0 10px;font-size:.75rem">清除分類</button>':""}</span>`;
   const ra=s=>isOff()?`<td class="r num muted">${s.ra??"—"}</td>`:"";
-  $("tbody").innerHTML=rows.length?rows.map(s=>{const st=s.ref||s;return `<tr class="${st.pr||st.o||isOff()?"click":""}" data-sid="${sid(st)}"><td class="clsTag">${s.cls}</td><td>${s.lv}</td><td>${s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:nameCell(s)}${s.mk?`<span class="mk">補考 ${s.mk}</span>`:""}</td>`+
+  $("tbody").innerHTML=rows.length?rows.map(s=>{const st=s.ref||s;return `<tr class="${st.pr||st.o||isOff()?"click":""}" data-sid="${sid(st)}"><td class="clsTag">${s.cls}</td><td>${s.lv}</td><td>${s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:nameCell(s)}${s.mk?`<span class="mk">補考${s.mk===true?"":" "+s.mk}</span>`:""}</td>`+
     (s.cat==="abs"?`<td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td>${ra(s)}<td><span class="band c-abs">${absLbl()}</span>${isOff()?"":` <span class="tiny muted">${s.why}</span>`}</td>`
     :`<td class="r num">${s.l??'<span class="muted">—</span>'}</td><td class="r num">${s.r??'<span class="muted">—</span>'}</td><td class="r num" style="font-weight:700">${s.t}</td>${ra(s)}<td><span class="band c-${s.cat}">${catLbl(s.cat)}</span></td>`)+`</tr>`}).join("")
     :`<tr><td colspan="8" class="empty">沒有符合的學生</td></tr>`;
@@ -598,9 +598,9 @@ function renderProgress(){
 function openStudent(s){
   const pr=s.pr||[],vals=pr.filter(p=>p.v!=null&&!p.noAvg).map(p=>p.v),o=s.o;
   const mockPt={lbl:"11/7",sub:s.mk?"補考":"模擬考",v:s.t,official:true,k:MOCK_K,why:s.cat==="abs"?"待補考":"未考"};
-  const offPt={lbl:"11/15",sub:"正式考",v:o?o.t:null,official:true,k:OFF_K,why:o?"缺考":"沒有報考"};
+  const offPt={lbl:"11/15",sub:o&&o.mk?"正式考補考":"正式考",v:o?o.t:null,official:true,k:OFF_K,why:o?"缺考":"沒有報考"};
   const pts=withMock(withMock(pr.map(p=>({lbl:p.d,sub:ylbl(p.y),v:p.v,k:p.k,why:p.why})),mockPt),offPt);
-  const hist=withMock(withMock(pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:mockPt.why,k:MOCK_K,o:1}),{d:"11/15",lbl:"AMC 正式考"+(o&&o.ra?`（當區第 ${o.ra} 名）`:""),v:o?o.t:null,why:offPt.why,k:OFF_K,o:1});
+  const hist=withMock(withMock(pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:mockPt.why,k:MOCK_K,o:1}),{d:"11/15",lbl:"AMC 正式考"+(o&&o.mk?"（補考）":"")+(o&&o.ra?`（當區第 ${o.ra} 名）`:""),v:o?o.t:null,why:offPt.why,k:OFF_K,o:1});
   const fails=vals.filter(v=>v<60).length;
   const stats=vals.length?`<div class="stat"><span>練習次數</span><b>${vals.length}</b></div><div class="stat"><span>練習最高</span><b>${Math.max(...vals)}</b></div><div class="stat"><span>練習最低</span><b>${Math.min(...vals)}</b></div><div class="stat"><span>練習不及格</span><b class="${fails?"c-fail":""}">${fails} 次</b></div>`
     :`<div class="stat"><span>11/7 模擬考</span><b>${s.t??"—"}</b></div><div class="stat"><span>11/15 正式考</span><b>${o&&o.t!=null?o.t:"—"}</b></div><div class="stat"><span>當區排名</span><b>${o&&o.ra?o.ra:"—"}</b></div><div class="stat"><span>練習紀錄</span><b>0 次</b></div>`;
@@ -672,7 +672,7 @@ function initEntry(){
 function cancelP(){editP=null;$("fpCancel").hidden=true;$("fpEditing").hidden=true;$("fpD").value=today()}
 function fillMock(focusKey){const cls=$("fmCls").value,l=stuList(cls);
   $("fmTbl").innerHTML=`<thead><tr><th>學生</th><th>目前</th><th class="c">總分</th><th class="c">補考</th></tr></thead><tbody>`+(l.length?l.map((s,i)=>
-    `<tr${focusKey===stuKey(s)?' style="background:#faf6ec"':""}><td>${s.cn?s.cn+" ":""}${s.en}</td><td>${s.cat==="abs"?'<span class="band c-abs">待補考</span>':s.t!=null?`<span class="num">${s.t}</span>${s.mk?`<span class="mk">補考 ${s.mk}</span>`:""}`:'<span class="muted tiny">沒有成績</span>'}</td>`+
+    `<tr${focusKey===stuKey(s)?' style="background:#faf6ec"':""}><td>${s.cn?s.cn+" ":""}${s.en}</td><td>${s.cat==="abs"?'<span class="band c-abs">待補考</span>':s.t!=null?`<span class="num">${s.t}</span>${s.mk?`<span class="mk">補考${s.mk===true?"":" "+s.mk}</span>`:""}`:'<span class="muted tiny">沒有成績</span>'}</td>`+
     `<td class="c"><input id="fm_${i}" data-key="${stuKey(s)}" data-old="${s.t??""}" data-oldmk="${s.mk?1:0}" value="${s.t??""}" inputmode="numeric" autocomplete="off" aria-label="${s.cn||""} ${s.en} 總分"></td>`+
     `<td class="c"><input type="checkbox" id="fmk_${i}" ${s.cat==="abs"||s.mk?"checked":""} aria-label="補考"></td></tr>`).join(""):`<tr><td colspan="4" class="empty">這班沒有學生名單</td></tr>`)+"</tbody>";
   $("fmMsg").textContent="";
