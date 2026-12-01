@@ -513,7 +513,7 @@ function renderMockList(){
   document.querySelectorAll("#v-mock th[data-k]").forEach(th=>th.removeAttribute("aria-sort"));
   const th=document.querySelector(`#v-mock th[data-k="${state.sk}"]`);if(th)th.setAttribute("aria-sort",state.dir<0?"descending":"ascending");
   $("listTitle").innerHTML=`${examLbl()} · ${state.cls==="all"?"":state.cls+" 班 · "}${state.cat==="all"?"全部學生":state.cat==="abs"?absLbl():catLbl(state.cat)} <span>${rows.length} 人${state.cat!=="all"?' · <button class="chip" data-cat="all" style="padding:0 10px;font-size:.75rem">清除分類</button>':""}</span>`;
-  const ra=s=>isOff()?`<td class="r num muted">${s.ra??"—"}</td><td class="r num muted">${s.rn??"—"}</td>`:"";
+  const ra=s=>isOff()?`<td class="r num muted">${s.ra!=null&&s.mk?"約":""}${s.ra??"—"}</td><td class="r num muted">${s.rn!=null&&s.mk?"約":""}${s.rn??"—"}</td>`:"";
   $("tbody").innerHTML=rows.length?rows.map(s=>{const st=s.ref||s;return `<tr class="${st.pr||st.o||isOff()?"click":""}" data-sid="${sid(st)}"><td class="clsTag">${s.cls}</td><td>${s.lv}</td><td>${s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:nameCell(s)}${s.mk?`<span class="mk">補考${s.mk===true?"":" "+s.mk}</span>`:""}</td>`+
     (s.cat==="abs"?`<td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td>${ra(s)}<td><span class="band c-abs">${absLbl()}</span>${isOff()?"":` <span class="tiny muted">${s.why}</span>`}</td>`
     :`<td class="r num">${s.l??'<span class="muted">—</span>'}</td><td class="r num">${s.r??'<span class="muted">—</span>'}</td><td class="r num" style="font-weight:700">${s.t}</td>${ra(s)}<td><span class="band c-${s.cat}">${catLbl(s.cat)}</span></td>`)+`</tr>`}).join("")
@@ -600,7 +600,7 @@ function openStudent(s){
   const mockPt={lbl:"11/7",sub:s.mk?"補考":"模擬考",v:s.t,official:true,k:MOCK_K,why:s.cat==="abs"?"待補考":"未考"};
   const offPt={lbl:"11/15",sub:o&&o.mk?"正式考補考":"正式考",v:o?o.t:null,official:true,k:OFF_K,why:o?"缺考":"沒有報考"};
   const pts=withMock(withMock(pr.map(p=>({lbl:p.d,sub:ylbl(p.y),v:p.v,k:p.k,why:p.why})),mockPt),offPt);
-  const hist=withMock(withMock(pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:mockPt.why,k:MOCK_K,o:1}),{d:"11/15",lbl:"AMC 正式考"+(o&&o.mk?"（補考）":"")+(o&&o.ra?`（當區第 ${o.ra} 名${o.rn?`・全國第 ${o.rn} 名`:""}）`:""),v:o?o.t:null,why:offPt.why,k:OFF_K,o:1});
+  const hist=withMock(withMock(pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:mockPt.why,k:MOCK_K,o:1}),{d:"11/15",lbl:"AMC 正式考"+(o&&o.mk?"（補考）":"")+(o&&o.ra?`（${o.mk?"推估 ":""}當區第 ${o.ra} 名${o.rn?`・全國第 ${o.rn} 名`:""}）`:""),v:o?o.t:null,why:offPt.why,k:OFF_K,o:1});
   const fails=vals.filter(v=>v<60).length;
   const stats=vals.length?`<div class="stat"><span>練習次數</span><b>${vals.length}</b></div><div class="stat"><span>練習最高</span><b>${Math.max(...vals)}</b></div><div class="stat"><span>練習最低</span><b>${Math.min(...vals)}</b></div><div class="stat"><span>練習不及格</span><b class="${fails?"c-fail":""}">${fails} 次</b></div>`
     :`<div class="stat"><span>11/7 模擬考</span><b>${s.t??"—"}</b></div><div class="stat"><span>11/15 正式考</span><b>${o&&o.t!=null?o.t:"—"}</b></div><div class="stat"><span>當區排名</span><b>${o&&o.ra?o.ra:"—"}</b></div><div class="stat"><span>練習紀錄</span><b>0 次</b></div>`;
@@ -787,9 +787,9 @@ async function downloadExcel(btn){
       ...care.map(s=>[s.cls,s.lv,s.cn,s.en,s.l,s.r,s.x,s.t??"缺考",s.t==null?"缺考":catLbl(s.cat),mo(s),dd(s)])],[7,6,10,10,6,6,9,10,9,11,8]);
     add("11-7模擬考名單",[["班級","級數","中文姓名","英文名","聽力","閱讀","總分","分類","補考日期"],
       ...S.slice().sort((a,b)=>ord(a.cls)-ord(b.cls)||(b.t??-1)-(a.t??-1)).map(s=>[s.cls,s.lv,s.cn,s.en,s.l,s.r,s.t??"待補考",s.cat==="abs"?"待補考":catLbl(s.cat),s.mk||""])],[7,6,10,10,6,6,7,9,9]);
-    const RR=SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null).sort((a,b)=>LVORD.indexOf(LVNAME[a.lv]||a.lv)-LVORD.indexOf(LVNAME[b.lv]||b.lv)||a.ra-b.ra||a.rn-b.rn);
+    const RR=SO.filter(s=>s.t!=null&&s.ra!=null).sort((a,b)=>LVORD.indexOf(LVNAME[a.lv]||a.lv)-LVORD.indexOf(LVNAME[b.lv]||b.lv)||a.ra-b.ra||a.rn-b.rn);
     const tier=v=>v===1?"第1名":v<=3?"第2–3名":v<=5?"第4–5名":v<=10?"第6–10名":"11名以後";
-    add("排名名單",[["級數","班級","中文姓名","英文名","正式考總分","當區排名","全國排名","當區名次","全國名次"],...RR.map(s=>[LVNAME[s.lv]||s.lv,s.cls,s.cn,s.en,s.t,s.ra,s.rn,tier(s.ra),tier(s.rn)])],[9,7,10,10,10,9,9,10,10]);
+    add("排名名單",[["級數","班級","中文姓名","英文名","正式考總分","當區排名","全國排名","當區名次","全國名次","備註"],...RR.map(s=>[LVNAME[s.lv]||s.lv,s.cls,s.cn,s.en,s.t,s.ra,s.rn,tier(s.ra),tier(s.rn),s.mk?"補考，名次為推估":""])],[9,7,10,10,10,9,9,10,10,16]);
     const pr=[];classes.forEach(c=>(PS[c.cls]||[]).forEach(s=>s.pr.forEach(p=>pr.push([c.cls,s.cn||"",s.en,p.d,ylbl(p.y),p.v??p.why]))));
     add("練習成績",[["班級","中文姓名","英文名","日期","考卷","分數"],...pr],[7,10,10,7,14,8]);
     X.writeFile(wb,`名間分校英檢成績_${today8()}.xlsx`);msg.textContent="已下載 ✓";
@@ -839,7 +839,7 @@ const RK={sc:"rn",cut:3};
 const LVORD=["Kids 2","Howdy 2","Howdy 3","Howdy 4","Howdy 5","Howdy 6"];
 const LVNAME={K2:"Kids 2",H2:"Howdy 2",H3:"Howdy 3",H4:"Howdy 4",H5:"Howdy 5",H6:"Howdy 6"};
 function rankCard(){
-  const R=SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null),mkN=SO.filter(s=>s.mk).length;
+  const R=SO.filter(s=>s.t!=null&&s.ra!=null),mkN=SO.filter(s=>s.mk).length;
   const cnt=(k,a,b)=>R.filter(s=>s[k]>=a&&s[k]<=b).length;
   const tiers=[["第 1 名",1,1],["第 2–3 名",2,3],["第 4–5 名",4,5],["第 6–10 名",6,10]],sums=[["前 3 名",3],["前 5 名",5],["前 10 名",10]];
   const t1=`<table><thead><tr><th>名次</th><th class="r">當區人數</th><th class="r">全國人數</th></tr></thead><tbody>${tiers.map(([n,a,b])=>`<tr><td>${n}</td><td class="r num">${cnt("ra",a,b)}</td><td class="r num">${cnt("rn",a,b)}</td></tr>`).join("")}${sums.map(([n,c])=>`<tr class="foot"><td>${n}合計</td><td class="r num">${cnt("ra",1,c)}</td><td class="r num">${cnt("rn",1,c)}</td></tr>`).join("")}</tbody></table>`;
@@ -847,12 +847,12 @@ function rankCard(){
   const t2=`<table><thead><tr><th>級數</th><th class="r">人數</th><th class="r">當區第1名</th><th class="r">當區前3名</th><th class="r">當區前10名</th><th class="r">全國第1名</th><th class="r">全國前3名</th><th class="r">全國前10名</th></tr></thead><tbody>${LVORD.map(lv=>{const L=R.filter(s=>lvOf(s)===lv),c=(k,n)=>L.filter(s=>s[k]<=n).length;return `<tr><td>${lv}</td><td class="r num">${L.length}</td><td class="r num">${c("ra",1)}</td><td class="r num">${c("ra",3)}</td><td class="r num">${c("ra",10)}</td><td class="r num">${c("rn",1)}</td><td class="r num">${c("rn",3)}</td><td class="r num">${c("rn",10)}</td></tr>`}).join("")}</tbody></table>`;
   const list=R.filter(s=>s[RK.sc]<=RK.cut).sort((a,b)=>a[RK.sc]-b[RK.sc]||LVORD.indexOf(lvOf(a))-LVORD.indexOf(lvOf(b))||ord(a.cls)-ord(b.cls));
   const seg=(k,v,l)=>`<button class="${RK[k]===v?"on":""}" data-rk="${k}:${v}">${l}</button>`;
-  return `<div class="card" id="rankCard"><h2>排名統計 <span>11/15 正式考 · 各級數內的名次，同分同名次 · 補考 ${mkN} 人不列入</span></h2>
+  return `<div class="card" id="rankCard"><h2>排名統計 <span>11/15 正式考 · 各級數內的名次，同分同名次 · 補考 ${mkN} 人已列入（名次為推估，標「約」）</span></h2>
    <div class="pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start"><div class="scroll">${t1}</div><div class="scroll">${t2}</div></div>
    <div class="pad" style="padding-top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="seg">${seg("sc","rn","全國排名")}${seg("sc","ra","當區排名")}</div><div class="seg">${seg("cut",1,"第 1 名")}${seg("cut",3,"前 3 名")}${seg("cut",5,"前 5 名")}${seg("cut",10,"前 10 名")}</div><span class="muted">${list.length} 人</span><button class="btn sm" id="rkPng" style="margin-left:auto">下載這份名單圖片</button><button class="btn ghost sm" id="rkSumPng">下載人數統計圖片</button></div>
-   <div class="scroll"><table><thead><tr><th class="r">${RK.sc==="rn"?"全國":"當區"}名次</th><th>級數</th><th>班級</th><th>學生</th><th class="r">總分</th><th class="r">當區</th><th class="r">全國</th></tr></thead><tbody>${list.map(s=>`<tr class="click" data-sid="${sid(s.ref||s)}"><td class="r num" style="font-weight:700">${s[RK.sc]}</td><td>${lvOf(s)}</td><td class="clsTag">${s.cls}</td><td><span class="cn">${s.cn}</span><span class="en">${s.en}</span></td><td class="r num">${s.t}</td><td class="r num muted">${s.ra}</td><td class="r num muted">${s.rn??"—"}</td></tr>`).join("")}</tbody></table></div></div>`;
+   <div class="scroll"><table><thead><tr><th class="r">${RK.sc==="rn"?"全國":"當區"}名次</th><th>級數</th><th>班級</th><th>學生</th><th class="r">總分</th><th class="r">當區</th><th class="r">全國</th></tr></thead><tbody>${list.map(s=>`<tr class="click" data-sid="${sid(s.ref||s)}"><td class="r num" style="font-weight:700">${s.mk?"約":""}${s[RK.sc]}</td><td>${lvOf(s)}</td><td class="clsTag">${s.cls}</td><td><span class="cn">${s.cn}</span><span class="en">${s.en}</span>${s.mk?'<span class="mk">補考</span>':""}</td><td class="r num">${s.t}</td><td class="r num muted">${s.mk?"約":""}${s.ra}</td><td class="r num muted">${s.mk?"約":""}${s.rn??"—"}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
-function rkList(){const lvOf=s=>LVNAME[s.lv]||s.lv;return SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null&&s[RK.sc]<=RK.cut).sort((a,b)=>a[RK.sc]-b[RK.sc]||LVORD.indexOf(lvOf(a))-LVORD.indexOf(lvOf(b))||ord(a.cls)-ord(b.cls))}
+function rkList(){const lvOf=s=>LVNAME[s.lv]||s.lv;return SO.filter(s=>s.t!=null&&s.ra!=null&&s[RK.sc]<=RK.cut).sort((a,b)=>a[RK.sc]-b[RK.sc]||LVORD.indexOf(lvOf(a))-LVORD.indexOf(lvOf(b))||ord(a.cls)-ord(b.cls))}
 function tablePng(title,sub,head,rows,align,widths,name,hl){
   const css=getComputedStyle(document.documentElement),C=v=>css.getPropertyValue(v).trim();
   const sc=2,pad=32,rh=38,hh=40,top=96,W=widths.reduce((a,b)=>a+b,0)+pad*2,H=top+hh+rows.length*rh+pad+24;
@@ -873,15 +873,15 @@ function tablePng(title,sub,head,rows,align,widths,name,hl){
 }
 function rankPng(){
   const L=rkList(),lvOf=s=>LVNAME[s.lv]||s.lv,sc=RK.sc==="rn"?"全國":"當區",cut=RK.cut===1?"第 1 名":`前 ${RK.cut} 名`;
-  tablePng(`11/15 AMC 正式考　${sc}排名${cut}`,`南投名間分校 · 共 ${L.length} 人 · 名次為各級數內排名，同分同名次`,
-    [`${sc}名次`,"級數","班級","學生","總分","當區","全國"],L.map(s=>[s[RK.sc],lvOf(s),s.cls,`${s.cn} ${s.en}`,s.t,s.ra,s.rn]),
-    ["c","l","l","l","r","r","r"],[90,110,80,230,80,80,80],`${sc}排名${cut.replace(/ /g,"")}_${today8()}.png`,r=>r[0]===1);
+  tablePng(`11/15 AMC 正式考　${sc}排名${cut}`,`南投名間分校 · 共 ${L.length} 人 · 名次為各級數內排名，同分同名次${L.some(s=>s.mk)?" · 補考生名次為推估（標「約」）":""}`,
+    [`${sc}名次`,"級數","班級","學生","總分","當區","全國"],L.map(s=>[(s.mk?"約":"")+s[RK.sc],lvOf(s),s.cls,`${s.cn} ${s.en}${s.mk?"（補考）":""}`,s.t,(s.mk?"約":"")+s.ra,(s.mk?"約":"")+s.rn]),
+    ["c","l","l","l","r","r","r"],[90,110,80,230,80,80,80],`${sc}排名${cut.replace(/ /g,"")}_${today8()}.png`,r=>r[0]===1||r[0]==="1");
 }
 function rankSumPng(){
-  const R=SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null),cnt=(k,a,b)=>R.filter(s=>s[k]>=a&&s[k]<=b).length,lvOf=s=>LVNAME[s.lv]||s.lv;
+  const R=SO.filter(s=>s.t!=null&&s.ra!=null),cnt=(k,a,b)=>R.filter(s=>s[k]>=a&&s[k]<=b).length,lvOf=s=>LVNAME[s.lv]||s.lv;
   const rows=[["第 1 名",cnt("ra",1,1),cnt("rn",1,1)],["第 2–3 名",cnt("ra",2,3),cnt("rn",2,3)],["第 4–5 名",cnt("ra",4,5),cnt("rn",4,5)],["第 6–10 名",cnt("ra",6,10),cnt("rn",6,10)],["前 3 名合計",cnt("ra",1,3),cnt("rn",1,3)],["前 5 名合計",cnt("ra",1,5),cnt("rn",1,5)],["前 10 名合計",cnt("ra",1,10),cnt("rn",1,10)]];
   const lv=LVORD.map(l=>{const X=R.filter(s=>lvOf(s)===l),c=(k,n)=>X.filter(s=>s[k]<=n).length;return [l,X.length,c("ra",1),c("ra",3),c("ra",10),c("rn",1),c("rn",3),c("rn",10)]});
-  tablePng("11/15 AMC 正式考　排名人數統計",`南投名間分校 · 統計 ${R.length} 人（補考不列入）· 名次為各級數內排名，同分同名次`,
+  tablePng("11/15 AMC 正式考　排名人數統計",`南投名間分校 · 統計 ${R.length} 人（含補考 ${R.filter(s=>s.mk).length} 人，名次為推估）· 名次為各級數內排名，同分同名次`,
     ["級數","人數","當區第1","當區前3","當區前10","全國第1","全國前3","全國前10"],
     [...rows.map(r=>[r[0],"",r[1],"","",r[2],"",""]).slice(0,0),...lv,["全部",R.length,cnt("ra",1,1),cnt("ra",1,3),cnt("ra",1,10),cnt("rn",1,1),cnt("rn",1,3),cnt("rn",1,10)]],
     ["l","r","r","r","r","r","r","r"],[130,70,90,90,96,90,90,96],`排名人數統計_${today8()}.png`,r=>r[0]==="全部");
