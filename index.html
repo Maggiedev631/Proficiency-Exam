@@ -257,7 +257,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
       <div class="scroll"><table>
         <thead><tr>
           <th data-k="cls" class="sort">班級</th><th data-k="lv" class="sort">級數</th><th data-k="name" class="sort">姓名</th>
-          <th data-k="l" class="sort r">聽力</th><th data-k="r" class="sort r">閱讀</th><th data-k="t" class="sort r" aria-sort="descending">總分</th><th data-k="ra" class="sort r" id="thRa">當區排名</th><th data-k="cat" class="sort">分類</th>
+          <th data-k="l" class="sort r">聽力</th><th data-k="r" class="sort r">閱讀</th><th data-k="t" class="sort r" aria-sort="descending">總分</th><th data-k="ra" class="sort r" id="thRa">當區排名</th><th data-k="rn" class="sort r" id="thRn">全國排名</th><th data-k="cat" class="sort">分類</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table></div>
@@ -406,11 +406,11 @@ function build(){
     }}
   YEARS=[...new Set(Object.values(PM).flatMap(P=>P.order.map(c=>c.g)))].sort((a,b)=>a==="單元"?1:b==="單元"?-1:b-a);
   ALLST=[...S,...Object.values(PS).flat().filter(s=>s.noMock)];
-  SO=(OFFICIAL.rows||[]).map(([cls,cn,en,l,r,x,t,ra,mk])=>{
+  SO=(OFFICIAL.rows||[]).map(([cls,cn,en,l,r,x,t,ra,mk,rn])=>{
     const c=classes.find(z=>z.cls===cls);if(!c)return null;
     const same=ALLST.filter(z=>z.cls===cls&&z.en===en);
     const ref=ALLST.find(z=>z.cls===cls&&z.cn===cn)||(same.length===1&&!same[0].cn?same[0]:null);
-    const o={cls,lv:c.lv,cn,en,l,r,x,t,ra,mk:mk?true:undefined,cat:t==null?"abs":catOf(t),why:t==null?"缺考":undefined,ref};
+    const o={cls,lv:c.lv,cn,en,l,r,x,t,ra,rn:rn??null,mk:mk?true:undefined,cat:t==null?"abs":catOf(t),why:t==null?"缺考":undefined,ref};
     if(ref)ref.o=o;return o}).filter(Boolean);
 }
 
@@ -493,7 +493,7 @@ function renderFilters(){
 function mockPool(){return EX().filter(s=>state.cls==="all"||s.cls===state.cls)}
 function renderMock(){
   document.querySelectorAll("#examSeg button").forEach(b=>b.classList.toggle("on",b.dataset.exam===state.exam));
-  $("thRa").hidden=!isOff();
+  $("thRa").hidden=!isOff();$("thRn").hidden=!isOff();
   const p=mockPool(),n=tested(p).length,ps=tested(p).filter(s=>s.t>=60).length;
   $("kpis").innerHTML=`<div class="kpi main"><span>通過率（60 分以上）</span><b>${n?Math.round(ps/n*100):"—"}%</b></div><div class="kpi"><span>通過人數</span><b>${ps}<small>／${n} 人</small></b></div><div class="kpi"><span>平均分數</span><b>${n?r1(avg(tested(p).map(s=>s.t))).toFixed(1):"—"}</b></div>${p.length-n?`<div class="kpi"><span>${absLbl()}</span><b>${p.length-n}<small>人</small></b></div>`:""}`;
   $("dist").innerHTML=CATS.filter(c=>c.k!=="abs").map(c=>{const k=p.filter(s=>s.cat===c.k).length;return k?`<i style="width:${k/n*100}%;background:${c.dot}" title="${c.lbl} ${k} 人"></i>`:""}).join("");
@@ -513,11 +513,11 @@ function renderMockList(){
   document.querySelectorAll("#v-mock th[data-k]").forEach(th=>th.removeAttribute("aria-sort"));
   const th=document.querySelector(`#v-mock th[data-k="${state.sk}"]`);if(th)th.setAttribute("aria-sort",state.dir<0?"descending":"ascending");
   $("listTitle").innerHTML=`${examLbl()} · ${state.cls==="all"?"":state.cls+" 班 · "}${state.cat==="all"?"全部學生":state.cat==="abs"?absLbl():catLbl(state.cat)} <span>${rows.length} 人${state.cat!=="all"?' · <button class="chip" data-cat="all" style="padding:0 10px;font-size:.75rem">清除分類</button>':""}</span>`;
-  const ra=s=>isOff()?`<td class="r num muted">${s.ra??"—"}</td>`:"";
+  const ra=s=>isOff()?`<td class="r num muted">${s.ra??"—"}</td><td class="r num muted">${s.rn??"—"}</td>`:"";
   $("tbody").innerHTML=rows.length?rows.map(s=>{const st=s.ref||s;return `<tr class="${st.pr||st.o||isOff()?"click":""}" data-sid="${sid(st)}"><td class="clsTag">${s.cls}</td><td>${s.lv}</td><td>${s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:nameCell(s)}${s.mk?`<span class="mk">補考${s.mk===true?"":" "+s.mk}</span>`:""}</td>`+
     (s.cat==="abs"?`<td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td>${ra(s)}<td><span class="band c-abs">${absLbl()}</span>${isOff()?"":` <span class="tiny muted">${s.why}</span>`}</td>`
     :`<td class="r num">${s.l??'<span class="muted">—</span>'}</td><td class="r num">${s.r??'<span class="muted">—</span>'}</td><td class="r num" style="font-weight:700">${s.t}</td>${ra(s)}<td><span class="band c-${s.cat}">${catLbl(s.cat)}</span></td>`)+`</tr>`}).join("")
-    :`<tr><td colspan="8" class="empty">沒有符合的學生</td></tr>`;
+    :`<tr><td colspan="9" class="empty">沒有符合的學生</td></tr>`;
 }
 function renderByClass(){
   const cs=CATS;
@@ -600,7 +600,7 @@ function openStudent(s){
   const mockPt={lbl:"11/7",sub:s.mk?"補考":"模擬考",v:s.t,official:true,k:MOCK_K,why:s.cat==="abs"?"待補考":"未考"};
   const offPt={lbl:"11/15",sub:o&&o.mk?"正式考補考":"正式考",v:o?o.t:null,official:true,k:OFF_K,why:o?"缺考":"沒有報考"};
   const pts=withMock(withMock(pr.map(p=>({lbl:p.d,sub:ylbl(p.y),v:p.v,k:p.k,why:p.why})),mockPt),offPt);
-  const hist=withMock(withMock(pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:mockPt.why,k:MOCK_K,o:1}),{d:"11/15",lbl:"AMC 正式考"+(o&&o.mk?"（補考）":"")+(o&&o.ra?`（當區第 ${o.ra} 名）`:""),v:o?o.t:null,why:offPt.why,k:OFF_K,o:1});
+  const hist=withMock(withMock(pr.map(p=>({d:p.d,lbl:ylbl(p.y),v:p.v,why:p.why,k:p.k})),{d:"11/7",lbl:"英檢模擬考"+(s.mk?"（補考 "+s.mk+"）":""),v:s.t,why:mockPt.why,k:MOCK_K,o:1}),{d:"11/15",lbl:"AMC 正式考"+(o&&o.mk?"（補考）":"")+(o&&o.ra?`（當區第 ${o.ra} 名${o.rn?`・全國第 ${o.rn} 名`:""}）`:""),v:o?o.t:null,why:offPt.why,k:OFF_K,o:1});
   const fails=vals.filter(v=>v<60).length;
   const stats=vals.length?`<div class="stat"><span>練習次數</span><b>${vals.length}</b></div><div class="stat"><span>練習最高</span><b>${Math.max(...vals)}</b></div><div class="stat"><span>練習最低</span><b>${Math.min(...vals)}</b></div><div class="stat"><span>練習不及格</span><b class="${fails?"c-fail":""}">${fails} 次</b></div>`
     :`<div class="stat"><span>11/7 模擬考</span><b>${s.t??"—"}</b></div><div class="stat"><span>11/15 正式考</span><b>${o&&o.t!=null?o.t:"—"}</b></div><div class="stat"><span>當區排名</span><b>${o&&o.ra?o.ra:"—"}</b></div><div class="stat"><span>練習紀錄</span><b>0 次</b></div>`;
@@ -630,6 +630,7 @@ document.addEventListener("click",e=>{
   if(e.target.id==="ov"||e.target.closest("#dlgX")){closeDlg();return}
   const lg=e.target.closest("[data-cat]");if(lg){state.cat=state.cat===lg.dataset.cat?"all":lg.dataset.cat;renderMock();return}
   const c=e.target.closest("[data-cls]");if(c){state.cls=c.dataset.cls;state.cat="all";render();if(!c.closest(".filters"))window.scrollTo({top:0,behavior:"smooth"});return}
+  const rk=e.target.closest("[data-rk]");if(rk){const [k,v]=rk.dataset.rk.split(":");RK[k]=k==="cut"?+v:v;const y=window.scrollY;renderReport();window.scrollTo(0,y);return}
   const ex=e.target.closest("[data-exam]");if(ex){state.exam=ex.dataset.exam;state.cat="all";renderMock();save();return}
   const cm=e.target.closest("[data-cmp]");if(cm){state.cmp=cm.dataset.cmp;renderProgress();save();return}
   const y=e.target.closest("[data-yr]");if(y){state.yr=y.dataset.yr;render();return}
@@ -786,6 +787,9 @@ async function downloadExcel(btn){
       ...care.map(s=>[s.cls,s.lv,s.cn,s.en,s.l,s.r,s.x,s.t??"缺考",s.t==null?"缺考":catLbl(s.cat),mo(s),dd(s)])],[7,6,10,10,6,6,9,10,9,11,8]);
     add("11-7模擬考名單",[["班級","級數","中文姓名","英文名","聽力","閱讀","總分","分類","補考日期"],
       ...S.slice().sort((a,b)=>ord(a.cls)-ord(b.cls)||(b.t??-1)-(a.t??-1)).map(s=>[s.cls,s.lv,s.cn,s.en,s.l,s.r,s.t??"待補考",s.cat==="abs"?"待補考":catLbl(s.cat),s.mk||""])],[7,6,10,10,6,6,7,9,9]);
+    const RR=SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null).sort((a,b)=>LVORD.indexOf(LVNAME[a.lv]||a.lv)-LVORD.indexOf(LVNAME[b.lv]||b.lv)||a.ra-b.ra||a.rn-b.rn);
+    const tier=v=>v===1?"第1名":v<=3?"第2–3名":v<=5?"第4–5名":v<=10?"第6–10名":"11名以後";
+    add("排名名單",[["級數","班級","中文姓名","英文名","正式考總分","當區排名","全國排名","當區名次","全國名次"],...RR.map(s=>[LVNAME[s.lv]||s.lv,s.cls,s.cn,s.en,s.t,s.ra,s.rn,tier(s.ra),tier(s.rn)])],[9,7,10,10,10,9,9,10,10]);
     const pr=[];classes.forEach(c=>(PS[c.cls]||[]).forEach(s=>s.pr.forEach(p=>pr.push([c.cls,s.cn||"",s.en,p.d,ylbl(p.y),p.v??p.why]))));
     add("練習成績",[["班級","中文姓名","英文名","日期","考卷","分數"],...pr],[7,10,10,7,14,8]);
     X.writeFile(wb,`名間分校英檢成績_${today8()}.xlsx`);msg.textContent="已下載 ✓";
@@ -831,13 +835,31 @@ function bandChart(){
   g+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><rect x="${W-R-200}" y="4" width="10" height="10" rx="2" fill="var(--sage-deep)" opacity=".45"/><text x="${W-R-185}" y="13" font-size="11" fill="var(--ink)">11/7 模擬考</text><rect x="${W-R-95}" y="4" width="10" height="10" rx="2" fill="var(--sage-deep)"/><text x="${W-R-80}" y="13" font-size="11" fill="var(--ink)">11/15 正式考</text>`;
   return `<svg id="chBands" viewBox="0 0 ${W} ${H}" role="img" aria-label="分數區間人數">${g}</svg>`;
 }
+const RK={sc:"rn",cut:3};
+const LVORD=["Kids 2","Howdy 2","Howdy 3","Howdy 4","Howdy 5","Howdy 6"];
+const LVNAME={K2:"Kids 2",H2:"Howdy 2",H3:"Howdy 3",H4:"Howdy 4",H5:"Howdy 5",H6:"Howdy 6"};
+function rankCard(){
+  const R=SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null),mkN=SO.filter(s=>s.mk).length;
+  const cnt=(k,a,b)=>R.filter(s=>s[k]>=a&&s[k]<=b).length;
+  const tiers=[["第 1 名",1,1],["第 2–3 名",2,3],["第 4–5 名",4,5],["第 6–10 名",6,10]],sums=[["前 3 名",3],["前 5 名",5],["前 10 名",10]];
+  const t1=`<table><thead><tr><th>名次</th><th class="r">當區人數</th><th class="r">全國人數</th></tr></thead><tbody>${tiers.map(([n,a,b])=>`<tr><td>${n}</td><td class="r num">${cnt("ra",a,b)}</td><td class="r num">${cnt("rn",a,b)}</td></tr>`).join("")}${sums.map(([n,c])=>`<tr class="foot"><td>${n}合計</td><td class="r num">${cnt("ra",1,c)}</td><td class="r num">${cnt("rn",1,c)}</td></tr>`).join("")}</tbody></table>`;
+  const lvOf=s=>LVNAME[s.lv]||s.lv;
+  const t2=`<table><thead><tr><th>級數</th><th class="r">人數</th><th class="r">當區第1名</th><th class="r">當區前3名</th><th class="r">當區前10名</th><th class="r">全國第1名</th><th class="r">全國前3名</th><th class="r">全國前10名</th></tr></thead><tbody>${LVORD.map(lv=>{const L=R.filter(s=>lvOf(s)===lv),c=(k,n)=>L.filter(s=>s[k]<=n).length;return `<tr><td>${lv}</td><td class="r num">${L.length}</td><td class="r num">${c("ra",1)}</td><td class="r num">${c("ra",3)}</td><td class="r num">${c("ra",10)}</td><td class="r num">${c("rn",1)}</td><td class="r num">${c("rn",3)}</td><td class="r num">${c("rn",10)}</td></tr>`}).join("")}</tbody></table>`;
+  const list=R.filter(s=>s[RK.sc]<=RK.cut).sort((a,b)=>a[RK.sc]-b[RK.sc]||LVORD.indexOf(lvOf(a))-LVORD.indexOf(lvOf(b))||ord(a.cls)-ord(b.cls));
+  const seg=(k,v,l)=>`<button class="${RK[k]===v?"on":""}" data-rk="${k}:${v}">${l}</button>`;
+  return `<div class="card" id="rankCard"><h2>排名統計 <span>11/15 正式考 · 各級數內的名次，同分同名次 · 補考 ${mkN} 人不列入</span></h2>
+   <div class="pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start"><div class="scroll">${t1}</div><div class="scroll">${t2}</div></div>
+   <div class="pad" style="padding-top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="seg">${seg("sc","rn","全國排名")}${seg("sc","ra","當區排名")}</div><div class="seg">${seg("cut",1,"第 1 名")}${seg("cut",3,"前 3 名")}${seg("cut",5,"前 5 名")}${seg("cut",10,"前 10 名")}</div><span class="muted">${list.length} 人</span></div>
+   <div class="scroll"><table><thead><tr><th class="r">${RK.sc==="rn"?"全國":"當區"}名次</th><th>級數</th><th>班級</th><th>學生</th><th class="r">總分</th><th class="r">當區</th><th class="r">全國</th></tr></thead><tbody>${list.map(s=>`<tr class="click" data-sid="${sid(s.ref||s)}"><td class="r num" style="font-weight:700">${s[RK.sc]}</td><td>${lvOf(s)}</td><td class="clsTag">${s.cls}</td><td><span class="cn">${s.cn}</span><span class="en">${s.en}</span></td><td class="r num">${s.t}</td><td class="r num muted">${s.ra}</td><td class="r num muted">${s.rn??"—"}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
 function renderReport(){
   const a=clsStats("all");
   $("v-report").innerHTML=`
-  <div class="card"><h2>成績總表 Excel <span>一個檔案、五個工作表</span></h2><div class="pad form">
+  <div class="card"><h2>成績總表 Excel <span>一個檔案、六個工作表</span></h2><div class="pad form">
     <p class="hint" style="font-size:.9rem;color:var(--ink)">包含：各班統計（人數、平均、各區間人數、通過率、進退步）、11/15 正式考名單、需關注名單（70 分以下與缺考）、11/7 模擬考名單、練習成績。</p>
     <div class="frm act"><button class="btn" id="xlBtn">下載 Excel 總表</button><span class="msg" id="xlMsg"></span></div></div></div>
   <div class="card"><h2>重點摘要 <span>11/15 正式考，可直接念給老闆聽</span></h2><div class="pad"><p style="margin:0;line-height:1.9">全校 ${classes.length} 班，正式考 ${a.n} 人有成績（缺考 ${a.abs} 人），平均 <b>${a.avg}</b> 分，通過率 <b>${a.pass}%</b>。90 分以上 <b>${a.b90}</b> 人、80–89 分 ${a.b80} 人、70–79 分 ${a.b70} 人、60–69 分 ${a.warn} 人、未通過 <b class="c-fail">${a.fail}</b> 人。跟 11/7 模擬考比，同一批學生平均 ${a.d>=0?"進步":"退步"} <b>${Math.abs(a.d)}</b> 分，進步 ${a.up} 人、持平 ${a.flat} 人、退步 ${a.down} 人。</p></div></div>
+  ${rankCard()}
   <div class="card" id="passCard"><h2>各班通過率 <span>60 分以上算通過 ${pngBtn("chPass")}</span></h2><div class="chart">${passChart()}</div><div class="scroll" style="margin-top:8px">${passTable()}</div></div>
   <div class="card"><h2>各班平均比較 <span>${pngBtn("chBars")}</span></h2><div class="chart">${barsChart()}</div></div>
   <div class="card"><h2>分數區間人數 <span>${pngBtn("chBands")}</span></h2><div class="chart">${bandChart()}</div></div>
