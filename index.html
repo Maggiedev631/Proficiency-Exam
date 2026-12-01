@@ -849,8 +849,42 @@ function rankCard(){
   const seg=(k,v,l)=>`<button class="${RK[k]===v?"on":""}" data-rk="${k}:${v}">${l}</button>`;
   return `<div class="card" id="rankCard"><h2>排名統計 <span>11/15 正式考 · 各級數內的名次，同分同名次 · 補考 ${mkN} 人不列入</span></h2>
    <div class="pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;align-items:start"><div class="scroll">${t1}</div><div class="scroll">${t2}</div></div>
-   <div class="pad" style="padding-top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="seg">${seg("sc","rn","全國排名")}${seg("sc","ra","當區排名")}</div><div class="seg">${seg("cut",1,"第 1 名")}${seg("cut",3,"前 3 名")}${seg("cut",5,"前 5 名")}${seg("cut",10,"前 10 名")}</div><span class="muted">${list.length} 人</span></div>
+   <div class="pad" style="padding-top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center"><div class="seg">${seg("sc","rn","全國排名")}${seg("sc","ra","當區排名")}</div><div class="seg">${seg("cut",1,"第 1 名")}${seg("cut",3,"前 3 名")}${seg("cut",5,"前 5 名")}${seg("cut",10,"前 10 名")}</div><span class="muted">${list.length} 人</span><button class="btn sm" id="rkPng" style="margin-left:auto">下載這份名單圖片</button><button class="btn ghost sm" id="rkSumPng">下載人數統計圖片</button></div>
    <div class="scroll"><table><thead><tr><th class="r">${RK.sc==="rn"?"全國":"當區"}名次</th><th>級數</th><th>班級</th><th>學生</th><th class="r">總分</th><th class="r">當區</th><th class="r">全國</th></tr></thead><tbody>${list.map(s=>`<tr class="click" data-sid="${sid(s.ref||s)}"><td class="r num" style="font-weight:700">${s[RK.sc]}</td><td>${lvOf(s)}</td><td class="clsTag">${s.cls}</td><td><span class="cn">${s.cn}</span><span class="en">${s.en}</span></td><td class="r num">${s.t}</td><td class="r num muted">${s.ra}</td><td class="r num muted">${s.rn??"—"}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+function rkList(){const lvOf=s=>LVNAME[s.lv]||s.lv;return SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null&&s[RK.sc]<=RK.cut).sort((a,b)=>a[RK.sc]-b[RK.sc]||LVORD.indexOf(lvOf(a))-LVORD.indexOf(lvOf(b))||ord(a.cls)-ord(b.cls))}
+function tablePng(title,sub,head,rows,align,widths,name,hl){
+  const css=getComputedStyle(document.documentElement),C=v=>css.getPropertyValue(v).trim();
+  const sc=2,pad=32,rh=38,hh=40,top=96,W=widths.reduce((a,b)=>a+b,0)+pad*2,H=top+hh+rows.length*rh+pad+24;
+  const c=document.createElement("canvas");c.width=W*sc;c.height=H*sc;const g=c.getContext("2d");g.scale(sc,sc);
+  const sans='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  g.fillStyle=C("--card")||"#fffdf8";g.fillRect(0,0,W,H);
+  g.fillStyle=C("--ink");g.font='700 24px "Noto Serif TC","PingFang TC",serif';g.fillText(title,pad,48);
+  g.fillStyle=C("--muted");g.font='14px '+sans;g.fillText(sub,pad,76);
+  let y=top;g.fillStyle=C("--sage-deep");g.fillRect(pad,y,W-pad*2,hh);
+  const cell=(t,i,yy,font,col)=>{let x=pad+widths.slice(0,i).reduce((a,b)=>a+b,0);g.font=font;g.fillStyle=col;const tw=g.measureText(t).width;
+    g.fillText(t,align[i]==="r"?x+widths[i]-12-tw:align[i]==="c"?x+(widths[i]-tw)/2:x+12,yy)};
+  head.forEach((t,i)=>cell(t,i,y+26,'700 14px '+sans,"#ffffff"));y+=hh;
+  rows.forEach((r,k)=>{if(hl&&hl(r)){g.fillStyle=C("--sage-soft");g.fillRect(pad,y,W-pad*2,rh)}else if(k%2){g.fillStyle="#faf7f0";g.fillRect(pad,y,W-pad*2,rh)}
+    g.strokeStyle=C("--line-soft");g.beginPath();g.moveTo(pad,y+rh);g.lineTo(W-pad,y+rh);g.stroke();
+    r.forEach((t,i)=>cell(String(t??"—"),i,y+25,(i===0?'700 ':'')+'15px '+sans,C("--ink")));y+=rh});
+  g.fillStyle=C("--muted");g.font='12px '+sans;g.fillText("名間分校英檢成績總覽 · 資料來源：AMC 11/15 正式考（中區第二場次）",pad,H-16);
+  c.toBlob(b=>dlBlob(b,name),"image/png");
+}
+function rankPng(){
+  const L=rkList(),lvOf=s=>LVNAME[s.lv]||s.lv,sc=RK.sc==="rn"?"全國":"當區",cut=RK.cut===1?"第 1 名":`前 ${RK.cut} 名`;
+  tablePng(`11/15 AMC 正式考　${sc}排名${cut}`,`南投名間分校 · 共 ${L.length} 人 · 名次為各級數內排名，同分同名次`,
+    [`${sc}名次`,"級數","班級","學生","總分","當區","全國"],L.map(s=>[s[RK.sc],lvOf(s),s.cls,`${s.cn} ${s.en}`,s.t,s.ra,s.rn]),
+    ["c","l","l","l","r","r","r"],[90,110,80,230,80,80,80],`${sc}排名${cut.replace(/ /g,"")}_${today8()}.png`,r=>r[0]===1);
+}
+function rankSumPng(){
+  const R=SO.filter(s=>s.t!=null&&!s.mk&&s.ra!=null),cnt=(k,a,b)=>R.filter(s=>s[k]>=a&&s[k]<=b).length,lvOf=s=>LVNAME[s.lv]||s.lv;
+  const rows=[["第 1 名",cnt("ra",1,1),cnt("rn",1,1)],["第 2–3 名",cnt("ra",2,3),cnt("rn",2,3)],["第 4–5 名",cnt("ra",4,5),cnt("rn",4,5)],["第 6–10 名",cnt("ra",6,10),cnt("rn",6,10)],["前 3 名合計",cnt("ra",1,3),cnt("rn",1,3)],["前 5 名合計",cnt("ra",1,5),cnt("rn",1,5)],["前 10 名合計",cnt("ra",1,10),cnt("rn",1,10)]];
+  const lv=LVORD.map(l=>{const X=R.filter(s=>lvOf(s)===l),c=(k,n)=>X.filter(s=>s[k]<=n).length;return [l,X.length,c("ra",1),c("ra",3),c("ra",10),c("rn",1),c("rn",3),c("rn",10)]});
+  tablePng("11/15 AMC 正式考　排名人數統計",`南投名間分校 · 統計 ${R.length} 人（補考不列入）· 名次為各級數內排名，同分同名次`,
+    ["級數","人數","當區第1","當區前3","當區前10","全國第1","全國前3","全國前10"],
+    [...rows.map(r=>[r[0],"",r[1],"","",r[2],"",""]).slice(0,0),...lv,["全部",R.length,cnt("ra",1,1),cnt("ra",1,3),cnt("ra",1,10),cnt("rn",1,1),cnt("rn",1,3),cnt("rn",1,10)]],
+    ["l","r","r","r","r","r","r","r"],[130,70,90,90,96,90,90,96],`排名人數統計_${today8()}.png`,r=>r[0]==="全部");
 }
 function renderReport(){
   const a=clsStats("all");
@@ -865,6 +899,7 @@ function renderReport(){
   <div class="card"><h2>分數區間人數 <span>${pngBtn("chBands")}</span></h2><div class="chart">${bandChart()}</div></div>
   <p class="note">圖片下載後可以直接貼到簡報或 LINE。班級和學生的曲線圖，在「進退步」分頁和學生個人頁也都有「下載圖片」按鈕。</p>`;
   $("xlBtn").onclick=e=>downloadExcel(e.currentTarget);
+  $("rkPng").onclick=rankPng;$("rkSumPng").onclick=rankSumPng;
 }
 const PNG_TITLES={chPass:["各班通過率","60 分以上算通過 · 11/7 模擬考 vs 11/15 正式考"],chBars:["各班平均比較","11/7 模擬考 vs 11/15 正式考"],chBands:["分數區間人數","11/7 模擬考 vs 11/15 正式考"]};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-png]");if(!b)return;const id=b.dataset.png,svg=document.querySelector(id==="dlg"?"#dlgBody .chart svg":id==="cls"?"#classTrend .chart svg":"#"+id);if(!svg)return;
