@@ -146,7 +146,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:#faf6ec}
 .thr-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .thr-h b{font-family:var(--f-head);font-size:1rem}
 .thr-h label{font-size:.8rem;color:var(--muted)}
-#thrIn{font:inherit;font-family:var(--f-num);font-size:1.05rem;padding:7px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:220px;max-width:100%}
+#thrIn{font:inherit;font-family:var(--f-num);font-size:1.05rem;padding:7px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:340px;max-width:100%}
 #thrIn:focus{outline:none;border-color:var(--sage-deep);box-shadow:0 0 0 3px var(--sage-soft)}
 .thr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .thr-item{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;background:var(--card)}
@@ -263,7 +263,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--sage-deep)}
       <div class="dist" id="dist"></div>
       <div class="legend" id="legend"></div>
       <div class="thr">
-        <div class="thr-h"><b>分數門檻統計</b><label for="thrIn">輸入分數，用逗號或空格隔開</label><input id="thrIn" autocomplete="off" inputmode="numeric" value="95, 90, 85, 80"><button class="btn ghost sm" id="thrPng">下載圖片</button></div>
+        <div class="thr-h"><b>分數範圍統計</b><label for="thrIn">範圍用「90-95」，單一分數「90」代表 90 分以上；用逗號或空格隔開</label><input id="thrIn" autocomplete="off" value="95-100, 90-94, 85-89, 80-84"><button class="btn ghost sm" id="thrPng">下載圖片</button><span class="tiny muted">（選了某個範圍時，下載的是那份名單）</span></div>
         <div class="thr-list" id="thrList"></div>
       </div>
     </div></div>
@@ -507,17 +507,29 @@ function renderFilters(){
 
 /* ---------- 模擬考 ---------- */
 function mockPool(){return EX().filter(s=>state.cls==="all"||s.cls===state.cls)}
-function thrVals(){return [...new Set(($("thrIn").value.match(/\d{1,3}/g)||[]).map(Number).filter(v=>v>=0&&v<=100))].sort((a,b)=>b-a).slice(0,12)}
+function thrVals(){
+  const out=[],seen=new Set();
+  ($("thrIn").value.match(/\d{1,3}\s*[-~～–—到至]\s*\d{1,3}|\d{1,3}/g)||[]).forEach(tok=>{
+    const m=tok.match(/(\d{1,3})\s*[-~～–—到至]\s*(\d{1,3})/);let lo,hi;
+    if(m){lo=Math.min(+m[1],+m[2]);hi=Math.max(+m[1],+m[2])}else{lo=+tok;hi=100}
+    if(lo>100)return;hi=Math.min(hi,100);const key=lo+"-"+hi;if(seen.has(key))return;seen.add(key);
+    out.push({lo,hi,key,lbl:m?`${lo}–${hi} 分`:`${lo} 分以上`})});
+  return out.slice(0,12);
+}
+const inRng=(s,r)=>s.t!=null&&s.t>=r.lo&&s.t<=r.hi;
 function renderThr(p){
   p=p||mockPool();const T=tested(p),n=T.length,V=thrVals();
-  $("thrList").innerHTML=V.length?V.map(v=>{const k=T.filter(s=>s.t>=v).length;return `<button class="thr-item${state.min===v?" on":""}" data-thr="${v}"><span>${v} 分以上</span><b>${k}<small> 人</small></b><small>${n?Math.round(k/n*1000)/10:0}%・點一下看名單</small></button>`}).join("")
-    :`<span class="muted tiny">請輸入分數，例如 95, 90, 85</span>`;
+  $("thrList").innerHTML=V.length?V.map(r=>{const k=T.filter(s=>inRng(s,r)).length;return `<button class="thr-item${state.rng&&state.rng.key===r.key?" on":""}" data-thr="${r.key}"><span>${r.lbl}</span><b>${k}<small> 人</small></b><small>${n?Math.round(k/n*1000)/10:0}%・點一下看名單</small></button>`}).join("")
+    :`<span class="muted tiny">請輸入範圍，例如 90-95, 85-89, 95</span>`;
 }
 function thrPng(){
   const p=mockPool(),T=tested(p),n=T.length,V=thrVals();if(!V.length)return;
   const who=state.cls==="all"?"全校":state.cls+" 班";
-  tablePng(`${examLbl()}　分數門檻統計`,`南投名間分校 · ${who} · 應考 ${n} 人`,["分數門檻","人數","比例"],
-    V.map(v=>{const k=T.filter(s=>s.t>=v).length;return [`${v} 分以上`,k,(n?Math.round(k/n*1000)/10:0)+"%"]}),["l","r","r"],[200,120,120],`分數門檻統計_${examLbl().replace(/[\/ ]/g,"")}_${today8()}.png`);
+  if(state.rng){const r=state.rng,L=T.filter(s=>inRng(s,r)).sort((a,b)=>b.t-a.t||ord(a.cls)-ord(b.cls));
+    tablePng(`${examLbl()}　${r.lbl}名單`,`南投名間分校 · ${who} · ${L.length} 人（應考 ${n} 人）`,["班級","級數","學生","總分"],
+      L.map(s=>[s.cls,LVNAME[s.lv]||s.lv,`${s.cn} ${s.en}${s.mk?"（補考）":""}`,s.t]),["l","l","l","r"],[90,110,260,90],`${r.lbl.replace(/ /g,"")}名單_${today8()}.png`);return}
+  tablePng(`${examLbl()}　分數範圍統計`,`南投名間分校 · ${who} · 應考 ${n} 人`,["分數範圍","人數","比例"],
+    V.map(r=>{const k=T.filter(s=>inRng(s,r)).length;return [r.lbl,k,(n?Math.round(k/n*1000)/10:0)+"%"]}),["l","r","r"],[200,120,120],`分數範圍統計_${today8()}.png`);
 }
 function renderMock(){
   document.querySelectorAll("#examSeg button").forEach(b=>b.classList.toggle("on",b.dataset.exam===state.exam));
@@ -536,12 +548,12 @@ function renderMock(){
 }
 function renderMockList(){
   const q=state.q.trim().toLowerCase();
-  let rows=mockPool().filter(s=>(state.cat==="all"||s.cat===state.cat)&&(state.min==null||(s.t!=null&&s.t>=state.min))&&(!q||(s.cn+s.en).toLowerCase().includes(q)));
+  let rows=mockPool().filter(s=>(state.cat==="all"||s.cat===state.cat)&&(!state.rng||inRng(s,state.rng))&&(!q||(s.cn+s.en).toLowerCase().includes(q)));
   const val=s=>state.sk==="cls"?ord(s.cls):state.sk==="cat"?RANK[s.cat]:state.sk==="lv"?s.lv:state.sk==="name"?s.en.toLowerCase():(s[state.sk]??-999);
   rows.sort((a,b)=>{const x=val(a),y=val(b);return (x<y?-1:x>y?1:0)*state.dir||(b.t??-1)-(a.t??-1)});
   document.querySelectorAll("#v-mock th[data-k]").forEach(th=>th.removeAttribute("aria-sort"));
   const th=document.querySelector(`#v-mock th[data-k="${state.sk}"]`);if(th)th.setAttribute("aria-sort",state.dir<0?"descending":"ascending");
-  $("listTitle").innerHTML=`${examLbl()} · ${state.cls==="all"?"":state.cls+" 班 · "}${state.min!=null?`${state.min} 分以上`:state.cat==="all"?"全部學生":state.cat==="abs"?absLbl():catLbl(state.cat)} <span>${rows.length} 人${state.min!=null?' · <button class="chip" data-thr="clear" style="padding:0 10px;font-size:.75rem">清除門檻</button>':""}${state.cat!=="all"?' · <button class="chip" data-cat="all" style="padding:0 10px;font-size:.75rem">清除分類</button>':""}</span>`;
+  $("listTitle").innerHTML=`${examLbl()} · ${state.cls==="all"?"":state.cls+" 班 · "}${state.rng?state.rng.lbl:state.cat==="all"?"全部學生":state.cat==="abs"?absLbl():catLbl(state.cat)} <span>${rows.length} 人${state.rng?' · <button class="chip" data-thr="clear" style="padding:0 10px;font-size:.75rem">清除範圍</button>':""}${state.cat!=="all"?' · <button class="chip" data-cat="all" style="padding:0 10px;font-size:.75rem">清除分類</button>':""}</span>`;
   const ra=s=>isOff()?`<td class="r num muted">${s.ra!=null&&s.mk?"約":""}${s.ra??"—"}</td><td class="r num muted">${s.rn!=null&&s.mk?"約":""}${s.rn??"—"}</td>`:"";
   $("tbody").innerHTML=rows.length?rows.map(s=>{const st=s.ref||s;return `<tr class="${st.pr||st.o||isOff()?"click":""}" data-sid="${sid(st)}"><td class="clsTag">${s.cls}</td><td>${s.lv}</td><td>${s.cn?`<span class="cn">${s.cn}</span><span class="en">${s.en}</span>`:nameCell(s)}${s.mk?`<span class="mk">補考${s.mk===true?"":" "+s.mk}</span>`:""}</td>`+
     (s.cat==="abs"?`<td class="r muted">—</td><td class="r muted">—</td><td class="r muted">—</td>${ra(s)}<td><span class="band c-abs">${absLbl()}</span>${isOff()?"":` <span class="tiny muted">${s.why}</span>`}</td>`
@@ -657,10 +669,10 @@ function render(){
 document.addEventListener("click",e=>{
   const act=e.target.closest("[data-act]");if(act){entryAct(act);return}
   if(e.target.id==="ov"||e.target.closest("#dlgX")){closeDlg();return}
-  const lg=e.target.closest("[data-cat]");if(lg){state.min=null;state.cat=state.cat===lg.dataset.cat?"all":lg.dataset.cat;renderMock();return}
+  const lg=e.target.closest("[data-cat]");if(lg){state.rng=null;state.cat=state.cat===lg.dataset.cat?"all":lg.dataset.cat;renderMock();return}
   const c=e.target.closest("[data-cls]");if(c){state.cls=c.dataset.cls;state.cat="all";render();if(!c.closest(".filters"))window.scrollTo({top:0,behavior:"smooth"});return}
   const rk=e.target.closest("[data-rk]");if(rk){const [k,v]=rk.dataset.rk.split(":");RK[k]=k==="cut"?+v:v;const y=window.scrollY;renderReport();window.scrollTo(0,y);return}
-  const tz=e.target.closest("[data-thr]");if(tz){const v=tz.dataset.thr;state.min=(v==="clear"||state.min===+v)?null:+v;state.cat="all";renderMock();if(state.min!=null)$("listTitle").scrollIntoView({behavior:"smooth",block:"start"});return}
+  const tz=e.target.closest("[data-thr]");if(tz){const v=tz.dataset.thr;state.rng=(v==="clear"||(state.rng&&state.rng.key===v))?null:thrVals().find(r=>r.key===v)||null;state.cat="all";renderMock();if(state.rng)$("listTitle").scrollIntoView({behavior:"smooth",block:"start"});return}
   const ex=e.target.closest("[data-exam]");if(ex){state.exam=ex.dataset.exam;state.cat="all";renderMock();save();return}
   const cm=e.target.closest("[data-cmp]");if(cm){state.cmp=cm.dataset.cmp;renderProgress();save();return}
   const y=e.target.closest("[data-yr]");if(y){state.yr=y.dataset.yr;render();return}
@@ -668,9 +680,9 @@ document.addEventListener("click",e=>{
   const tr=e.target.closest("tr[data-sid]");if(tr){const s=ALLST.find(x=>sid(x)===tr.dataset.sid);if(s)openStudent(s)}
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDlg()});
-$("thrIn").addEventListener("input",()=>{try{localStorage.setItem("amcThr",$("thrIn").value)}catch(e){}if(state.min!=null&&!thrVals().includes(state.min)){state.min=null;renderMockList()}renderThr()});
+$("thrIn").addEventListener("input",()=>{try{localStorage.setItem("amcThr2",$("thrIn").value)}catch(e){}if(state.rng&&!thrVals().some(r=>r.key===state.rng.key)){state.rng=null;renderMockList()}renderThr()});
 $("thrPng").addEventListener("click",thrPng);
-try{const v=localStorage.getItem("amcThr");if(v)$("thrIn").value=v}catch(e){}
+try{const v=localStorage.getItem("amcThr2");if(v)$("thrIn").value=v}catch(e){}
 window.addEventListener("hashchange",()=>{viewFromHash();render()});
 /* ---------- 輸入成績（存在 db：mock / practice 兩個集合） ---------- */
 let DB=null,CANW=true,editM=null,editP=null;
